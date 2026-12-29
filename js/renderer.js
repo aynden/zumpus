@@ -198,33 +198,42 @@ export class OlympusRenderer {
   }
 
   _buildOlympusCabinet() {
-    // 1. Interior dark crimson (Base) & deep storm indigo (Free Spins) panels
+    const drawBoltWatermark = (gfx, cx, cy, scale, color, alpha) => {
+      gfx.beginFill(color, alpha);
+      gfx.moveTo(cx + 10 * scale, cy - 42 * scale);
+      gfx.lineTo(cx - 20 * scale, cy + 4 * scale);
+      gfx.lineTo(cx - 2 * scale, cy + 4 * scale);
+      gfx.lineTo(cx - 12 * scale, cy + 44 * scale);
+      gfx.lineTo(cx + 22 * scale, cy - 6 * scale);
+      gfx.lineTo(cx + 3 * scale, cy - 6 * scale);
+      gfx.closePath();
+      gfx.endFill();
+    };
+
+    // 1. Interior velvet crimson (Base) & deep storm indigo (Free Spins) panels with lightning watermarks
     for (let c = 0; c < this.cols; c++) {
       const rx = this.padX + c * this.cellW;
+      const cx = rx + this.cellW * 0.5;
 
       const baseCol = new PIXI.Graphics();
-      baseCol.beginFill(c % 2 === 0 ? 0x4b0b0c : 0x41080a, 0.96);
+      baseCol.beginFill(c % 2 === 0 ? 0x570a0f : 0x4b070c, 0.98);
       baseCol.drawRect(rx, this.padY, this.cellW, this.gridH);
       baseCol.endFill();
-      // Subtle engraved vertical Greek chevron texture inside crimson marble
-      baseCol.lineStyle(1, 0x7a1a1c, 0.25);
-      for (let y = this.padY + 34; y < this.padY + this.gridH - 20; y += 68) {
-        baseCol.moveTo(rx + 18, y);
-        baseCol.lineTo(rx + this.cellW * 0.5, y - 16);
-        baseCol.lineTo(rx + this.cellW - 18, y);
+      // Authentic subtle diagonal lightning-bolt watermarks inside each crimson reel column
+      for (let r = 0; r < 4; r++) {
+        const wy = this.padY + 92 + r * 185 + (c % 2 === 0 ? 0 : 42);
+        drawBoltWatermark(baseCol, cx, wy, 1.35, 0x2d0306, 0.34);
       }
       this.backLayer.addChild(baseCol);
       this.baseColsGfx.push(baseCol);
 
       const bonusCol = new PIXI.Graphics();
-      bonusCol.beginFill(c % 2 === 0 ? 0x260c4b : 0x1e083d, 0.97);
+      bonusCol.beginFill(c % 2 === 0 ? 0x260c4b : 0x1e083d, 0.98);
       bonusCol.drawRect(rx, this.padY, this.cellW, this.gridH);
       bonusCol.endFill();
-      bonusCol.lineStyle(1, 0x56c8ff, 0.22);
-      for (let y = this.padY + 34; y < this.padY + this.gridH - 20; y += 68) {
-        bonusCol.moveTo(rx + 18, y);
-        bonusCol.lineTo(rx + this.cellW * 0.5, y - 16);
-        bonusCol.lineTo(rx + this.cellW - 18, y);
+      for (let r = 0; r < 4; r++) {
+        const wy = this.padY + 92 + r * 185 + (c % 2 === 0 ? 0 : 42);
+        drawBoltWatermark(bonusCol, cx, wy, 1.35, 0x56c8ff, 0.14);
       }
       bonusCol.alpha = 0;
       this.backLayer.addChild(bonusCol);
@@ -232,65 +241,73 @@ export class OlympusRenderer {
 
       // Anticipation glow beam per column
       const beam = new PIXI.Graphics();
-      beam.beginFill(0xffe166, 0.26);
+      beam.beginFill(0xffe166, 0.24);
       beam.drawRect(rx + 2, this.padY, this.cellW - 4, this.gridH);
       beam.endFill();
-      beam.lineStyle(4, 0x56e8ff, 0.85);
+      beam.lineStyle(4, 0x56e8ff, 0.88);
       beam.drawRect(rx + 3, this.padY + 2, this.cellW - 6, this.gridH - 4);
       beam.alpha = 0;
       this.anticipationLayer.addChild(beam);
       this.anticipationBeams.push(beam);
     }
 
+    // Inner top & bottom cabinet recess vignette for authentic temple depth
+    const innerShadow = new PIXI.Graphics();
+    innerShadow.beginFill(0x0d0204, 0.42);
+    innerShadow.drawRect(this.padX, this.padY, this.gridW, 24);
+    innerShadow.drawRect(this.padX, this.padY + this.gridH - 26, this.gridW, 26);
+    innerShadow.endFill();
+    this.backLayer.addChild(innerShadow);
+
     if (this.stageShimmerFilter) {
       this.backLayer.filters = [this.stageShimmerFilter];
     }
 
-    // 2. Vertical golden dividers between the 6 columns
+    // 2. Razor-sharp golden vertical dividers between the 6 columns
     const dividers = new PIXI.Graphics();
     for (let c = 1; c < this.cols; c++) {
       const dx = this.padX + c * this.cellW;
-      dividers.lineStyle(3, 0x2a0506, 0.9);
-      dividers.moveTo(dx, this.padY);
-      dividers.lineTo(dx, this.padY + this.gridH);
-      dividers.lineStyle(1.6, 0xd8a33a, 0.65);
-      dividers.moveTo(dx, this.padY);
-      dividers.lineTo(dx, this.padY + this.gridH);
+      dividers.lineStyle(3, 0x240406, 0.72);
+      dividers.moveTo(dx, this.padY + 4);
+      dividers.lineTo(dx, this.padY + this.gridH - 4);
+      dividers.lineStyle(1.4, 0xefc050, 0.78);
+      dividers.moveTo(dx, this.padY + 4);
+      dividers.lineTo(dx, this.padY + this.gridH - 4);
     }
     this.frameLayer.addChild(dividers);
 
-    // 3. Sculpted 24K golden Olympian outer frame with winged corner spears (matching screenshot!)
+    // 3. Sculpted 24K golden Olympian outer frame with sleek horned corner spears
     const frame = new PIXI.Graphics();
     // Outer deep bronze shadow outline
-    frame.lineStyle(18, 0x522903, 1);
-    frame.drawRoundedRect(this.padX - 6, this.padY - 6, this.gridW + 12, this.gridH + 12, 14);
-    // Main rich gold bar
-    frame.lineStyle(12, 0xd9961e, 1);
-    frame.drawRoundedRect(this.padX - 6, this.padY - 6, this.gridW + 12, this.gridH + 12, 14);
-    // Bright specular 24K gold bevel ridge
-    frame.lineStyle(4, 0xfff0a3, 0.95);
-    frame.drawRoundedRect(this.padX - 6, this.padY - 6, this.gridW + 12, this.gridH + 12, 14);
-    // Inner crimson-gold recessed lip
-    frame.lineStyle(3, 0x6b2f06, 0.92);
-    frame.drawRoundedRect(this.padX + 1, this.padY + 1, this.gridW - 2, this.gridH - 2, 10);
+    frame.lineStyle(18, 0x472102, 1);
+    frame.drawRoundedRect(this.padX - 6, this.padY - 6, this.gridW + 12, this.gridH + 12, 12);
+    // Main gleaming 24K gold bar
+    frame.lineStyle(12, 0xe2a224, 1);
+    frame.drawRoundedRect(this.padX - 6, this.padY - 6, this.gridW + 12, this.gridH + 12, 12);
+    // Bright metallic gold specular ridge
+    frame.lineStyle(3.5, 0xfff5b8, 0.96);
+    frame.drawRoundedRect(this.padX - 7, this.padY - 7, this.gridW + 14, this.gridH + 14, 13);
+    // Inner dark gold recessed lip
+    frame.lineStyle(2.5, 0x5d2804, 0.95);
+    frame.drawRoundedRect(this.padX + 1, this.padY + 1, this.gridW - 2, this.gridH - 2, 8);
 
     // Sculpted spear-horn corner ornaments (top-left, top-right, bottom-left, bottom-right)
     const drawCornerWing = (x, y, sx, sy) => {
-      frame.lineStyle(3, 0x522903, 1);
-      frame.beginFill(0xf4b632, 1);
-      frame.moveTo(x - sx * 12, y - sy * 12);
-      frame.lineTo(x + sx * 52, y - sy * 4);
-      frame.lineTo(x + sx * 22, y + sy * 14);
-      frame.lineTo(x + sx * 8, y + sy * 46);
+      frame.lineStyle(3, 0x472102, 1);
+      frame.beginFill(0xf7bd36, 1);
+      frame.moveTo(x - sx * 16, y - sy * 16);
+      frame.lineTo(x + sx * 58, y - sy * 4);
+      frame.lineTo(x + sx * 24, y + sy * 13);
+      frame.lineTo(x + sx * 9, y + sy * 50);
       frame.lineTo(x - sx * 10, y + sy * 22);
       frame.closePath();
       frame.endFill();
 
-      frame.lineStyle(2, 0xfff5b8, 0.95);
-      frame.moveTo(x - sx * 4, y - sy * 4);
-      frame.lineTo(x + sx * 36, y);
-      frame.moveTo(x - sx * 4, y - sy * 4);
-      frame.lineTo(x + sx * 4, y + sy * 32);
+      frame.lineStyle(2.2, 0xfff8c8, 0.96);
+      frame.moveTo(x - sx * 7, y - sy * 7);
+      frame.lineTo(x + sx * 42, y - sy * 1);
+      frame.moveTo(x - sx * 7, y - sy * 7);
+      frame.lineTo(x + sx * 4, y + sy * 36);
     };
 
     drawCornerWing(this.padX - 6, this.padY - 6, 1, 1);
@@ -308,14 +325,21 @@ export class OlympusRenderer {
     const container = new PIXI.Container();
     container._cell = cell;
 
+    // Grounded soft dark shadow underneath each symbol for crisp 3D polish off the crimson velvet
+    const dropShadow = new PIXI.Graphics();
+    dropShadow.beginFill(0x160204, 0.42);
+    dropShadow.drawEllipse(0, this.cellH * 0.24, this.cellW * 0.34, this.cellH * 0.16);
+    dropShadow.endFill();
+    container.addChild(dropShadow);
+
     // Subtle win highlight aura (hidden until winning)
     const winAura = new PIXI.Graphics();
     const auraColor = cell.id === 'SUPER_SCATTER' ? 0x4be8ff : 0xffdf5e;
     winAura.beginFill(auraColor, 0.30);
-    winAura.drawRoundedRect(-this.cellW * 0.45, -this.cellH * 0.45, this.cellW * 0.9, this.cellH * 0.9, 14);
+    winAura.drawRoundedRect(-this.cellW * 0.46, -this.cellH * 0.46, this.cellW * 0.92, this.cellH * 0.92, 14);
     winAura.endFill();
-    winAura.lineStyle(4, auraColor, 0.95);
-    winAura.drawRoundedRect(-this.cellW * 0.45, -this.cellH * 0.45, this.cellW * 0.9, this.cellH * 0.9, 14);
+    winAura.lineStyle(4, auraColor, 0.96);
+    winAura.drawRoundedRect(-this.cellW * 0.46, -this.cellH * 0.46, this.cellW * 0.92, this.cellH * 0.92, 14);
     winAura.alpha = 0;
     container.addChild(winAura);
     container._winAura = winAura;
@@ -328,8 +352,8 @@ export class OlympusRenderer {
       tex = this.textures[cell.id];
     }
 
-    const maxW = this.cellW * (cell.id === 'MULTIPLIER' ? 0.94 : 0.88);
-    const maxH = this.cellH * (cell.id === 'MULTIPLIER' ? 0.94 : 0.88);
+    const maxW = this.cellW * (cell.id === 'MULTIPLIER' ? 0.97 : 0.93);
+    const maxH = this.cellH * (cell.id === 'MULTIPLIER' ? 0.97 : 0.93);
 
     if (tex) {
       const sprite = new PIXI.Sprite(tex);
@@ -343,7 +367,7 @@ export class OlympusRenderer {
     // Dynamic blazing multiplier typography overlaid right over the Winged Orb core!
     if (cell.id === 'MULTIPLIER' && cell.orbValue) {
       const valStr = `${cell.orbValue}x`;
-      const fontSize = cell.orbValue >= 100 ? 34 : cell.orbValue >= 10 ? 38 : 42;
+      const fontSize = cell.orbValue >= 100 ? 35 : cell.orbValue >= 10 ? 39 : 44;
       const textStyle = new PIXI.TextStyle({
         fontFamily: '"Cinzel", "Rubik", "Arial Black", serif',
         fontSize,
@@ -367,8 +391,8 @@ export class OlympusRenderer {
     // Electric halo pulse marker for Super Scatters
     if (cell.id === 'SUPER_SCATTER') {
       const ring = new PIXI.Graphics();
-      ring.lineStyle(3, 0x56ecff, 0.85);
-      ring.drawCircle(0, 0, Math.min(this.cellW, this.cellH) * 0.44);
+      ring.lineStyle(3.5, 0x56ecff, 0.9);
+      ring.drawCircle(0, 0, Math.min(this.cellW, this.cellH) * 0.45);
       container.addChildAt(ring, 0);
       container._superRing = ring;
     }
@@ -411,8 +435,8 @@ export class OlympusRenderer {
           new Promise(resolve => {
             window.gsap.to(oldNode, {
               y: oldNode.y + this.gridH + 140,
-              duration: 0.20 * speed,
-              delay: c * 0.025 * speed,
+              duration: 0.19 * speed,
+              delay: c * 0.022 * speed,
               ease: 'power2.in',
               onComplete: () => {
                 oldNode.destroy({ children: true });
@@ -429,7 +453,7 @@ export class OlympusRenderer {
     this.grid = initialGrid;
     this.cellNodes = Array.from({ length: this.cols }, () => new Array(this.rows).fill(null));
 
-    // 2. Cascade new 6 columns in from above with Scatter Anticipation detection!
+    // 2. Cascade new 6 columns in from above with smooth weighty marble settle & Scatter Anticipation
     let scattersSeen = 0;
     let riserStarted = false;
 
@@ -454,7 +478,7 @@ export class OlympusRenderer {
         const targetX = this.cellCenterX(c);
         const targetY = this.cellCenterY(r);
         node.x = targetX;
-        node.y = targetY - this.gridH - 120 - (this.rows - 1 - r) * 32;
+        node.y = targetY - this.gridH - 110 - (this.rows - 1 - r) * 26;
         this.reelsLayer.addChild(node);
         this.cellNodes[c][r] = node;
 
@@ -462,18 +486,14 @@ export class OlympusRenderer {
         if (cell.id === 'SUPER_SCATTER') colHasSuper = true;
         if (cell.id === 'MULTIPLIER' && cell.orbValue > colMaxOrb) colMaxOrb = cell.orbValue;
 
-        const dropDur = (anticipateThisCol ? 0.44 : 0.28) * speed;
-        const rowDelay = (this.rows - 1 - r) * 0.022 * speed;
+        const fallDur = (anticipateThisCol ? 0.36 : 0.22) * speed;
+        const rowDelay = (this.rows - 1 - r) * 0.018 * speed;
 
         colPromises.push(
           new Promise(resolve => {
-            window.gsap.to(node, {
-              y: targetY,
-              duration: dropDur,
-              delay: rowDelay,
-              ease: 'back.out(0.85)',
-              onComplete: resolve
-            });
+            const tl = window.gsap.timeline({ delay: rowDelay, onComplete: resolve });
+            tl.to(node, { y: targetY + 6, duration: fallDur, ease: 'power3.in' })
+              .to(node, { y: targetY, duration: 0.075 * speed, ease: 'sine.out' });
           })
         );
       }

@@ -657,8 +657,9 @@ class OlympusApp {
     });
     this.dom.btnConfirmBuy?.addEventListener('click', () => this.confirmBuyBonus());
 
-    // Free Spins Start Splash Button
-    this.dom.btnStartFreespins?.addEventListener('click', () => {
+    // Free Spins Carved-Stone "CONGRATULATIONS!" Plaque — click anywhere to continue
+    const dismissFsTrigger = () => {
+      if (!this.dom.fsTriggerDialog.open) return;
       this.audio.playButtonClick();
       this.dom.fsTriggerDialog.close();
       if (this.fsTriggerResolver) {
@@ -666,7 +667,12 @@ class OlympusApp {
         this.fsTriggerResolver = null;
         res();
       }
+    };
+    this.dom.btnStartFreespins?.addEventListener('click', e => {
+      e.stopPropagation();
+      dismissFsTrigger();
     });
+    this.dom.fsTriggerDialog?.addEventListener('click', dismissFsTrigger);
 
     // Bet Controls & Popover
     this.dom.btnBetMinus?.addEventListener('click', () => this.stepBet(-1));
@@ -921,7 +927,9 @@ class OlympusApp {
 
     // Bonus state displays
     if (this.engine.inFreeSpins) {
-      this.dom.totalMultValue.textContent = `${this.engine.totalBonusMultiplier}×`;
+      this.dom.totalMultValue.textContent = this.engine.totalBonusMultiplier > 0
+        ? `${this.engine.totalBonusMultiplier}×`
+        : '⚡';
       this.dom.fsLeftValue.textContent = String(this.engine.freeSpinsRemaining);
       this.dom.hudBonusWinValue.textContent = this.i18n.formatEuro(this.engine.freeSpinsTotalWin);
       this.dom.hudBonusSpinsValue.textContent = String(this.engine.freeSpinsRemaining);
@@ -1337,6 +1345,17 @@ class OlympusApp {
       } else {
         title = this.i18n.t(tier.titleKey);
         sub = this.i18n.t(tier.subKey);
+      }
+
+      this.dom.celebrationModal.classList.remove('tier-nice', 'tier-mega', 'tier-super', 'tier-max');
+      if (opts.hitMaxWin) {
+        this.dom.celebrationModal.classList.add('tier-max');
+      } else if (opts.isBonusSummary || mult >= 50) {
+        this.dom.celebrationModal.classList.add('tier-super');
+      } else if (mult >= 30) {
+        this.dom.celebrationModal.classList.add('tier-mega');
+      } else {
+        this.dom.celebrationModal.classList.add('tier-nice');
       }
 
       this.dom.celebrationTierBadge.textContent = title;

@@ -20,6 +20,10 @@
 
 export const ZEUS_VOICE_LINES = {
   welcome:       { url: 'assets/audio/voice_welcome.mp3',       text: 'Welcome to the Gates of Olympus!' },
+  ascend:        { url: 'assets/audio/voice_ascend.mp3',        text: 'Ascend!' },
+  olympus:       { url: 'assets/audio/voice_olympus.mp3',       text: 'Olympus!' },
+  mighty_power:  { url: 'assets/audio/voice_mighty_power.mp3',  text: 'Mighty power!' },
+  legacy:        { url: 'assets/audio/voice_legacy.mp3',        text: 'Legacy!' },
   behold:        { url: 'assets/audio/voice_behold.mp3',        text: 'Behold!' },
   thunder:       { url: 'assets/audio/voice_thunder.mp3',       text: 'Feel the thunder!' },
   power:         { url: 'assets/audio/voice_power.mp3',         text: 'Power of Olympus!' },
@@ -32,6 +36,8 @@ export const ZEUS_VOICE_LINES = {
   laugh:         { url: 'assets/audio/voice_laugh.mp3',         text: 'Ha ha ha! Divine victory!' },
   maxwin:        { url: 'assets/audio/voice_maxwin.mp3',        text: 'Max Win! You have conquered Olympus!' }
 };
+
+export const ZEUS_MULTIPLIER_POOL = ['ascend', 'olympus', 'mighty_power', 'legacy'];
 
 export class OlympusAudioEngine {
   constructor() {
@@ -59,6 +65,7 @@ export class OlympusAudioEngine {
     this._anticipationGain = null;
     this._activeVoiceSrc = null;
     this._lastVoiceAt = 0;
+    this._lastMultVoiceIdx = -1;
 
     // Optional callback fired whenever Zeus speaks (for subtitle pill & Zeus visual glow!)
     this.onZeusSpeak = null;
@@ -95,8 +102,9 @@ export class OlympusAudioEngine {
   async _loadSamples() {
     if (!this.ctx) return;
 
-    // Load high-impact dramatic SFX first so they are ready on the very first spin
+    // Load high-impact dramatic SFX and core multiplier lines first
     const files = {
+      reel_drop:     'assets/audio/sfx_reel_drop.mp3',
       scatter_1:     'assets/audio/sfx_scatter_1.mp3',
       scatter_2:     'assets/audio/sfx_scatter_2.mp3',
       scatter_3:     'assets/audio/sfx_scatter_3.mp3',
@@ -342,17 +350,17 @@ export class OlympusAudioEngine {
   }
 
   /**
-   * Contextual Zeus voice cue for Multiplier Orbs
+   * Authentic Gates of Olympus Zeus voice cue when blasting Multiplier Orbs with lightning:
+   * "Ascend!", "Olympus!", "Mighty power!", "Legacy!"
    */
   playZeusMultiplierVoice(maxOrbValue) {
-    if (maxOrbValue >= 100) {
-      this.playZeusVoice(Math.random() < 0.5 ? 'wrath' : 'unleash', { force: true });
-    } else if (maxOrbValue >= 25) {
-      this.playZeusVoice(Math.random() < 0.5 ? 'power' : 'wrath');
-    } else {
-      const pool = ['behold', 'thunder', 'power'];
-      this.playZeusVoice(pool[Math.floor(Math.random() * pool.length)]);
+    let idx = Math.floor(Math.random() * ZEUS_MULTIPLIER_POOL.length);
+    if (idx === this._lastMultVoiceIdx) {
+      idx = (idx + 1) % ZEUS_MULTIPLIER_POOL.length;
     }
+    this._lastMultVoiceIdx = idx;
+    const key = ZEUS_MULTIPLIER_POOL[idx];
+    this.playZeusVoice(key, { force: maxOrbValue >= 15 });
   }
 
   // ===========================================================================
@@ -394,18 +402,22 @@ export class OlympusAudioEngine {
     if (!this.sfxEnabled || !this.ctx) return;
     const now = this.ctx.currentTime;
 
-    // Heavy stone/marble drop thud
-    const thud = this.ctx.createOscillator();
-    const tg = this.ctx.createGain();
-    thud.type = 'sine';
-    thud.frequency.setValueAtTime(118 + colIdx * 10, now);
-    thud.frequency.exponentialRampToValueAtTime(42, now + 0.12);
-    tg.gain.setValueAtTime(0.32, now);
-    tg.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-    thud.connect(tg);
-    tg.connect(this.sfxGain);
-    thud.start(now);
-    thud.stop(now + 0.14);
+    // Weighty authentic marble stone-slab drop impact
+    if (this.buffers.reel_drop) {
+      this._playBuffer('reel_drop', { gainVal: 0.52, rate: 0.94 + colIdx * 0.032 });
+    } else {
+      const thud = this.ctx.createOscillator();
+      const tg = this.ctx.createGain();
+      thud.type = 'sine';
+      thud.frequency.setValueAtTime(118 + colIdx * 10, now);
+      thud.frequency.exponentialRampToValueAtTime(42, now + 0.12);
+      tg.gain.setValueAtTime(0.32, now);
+      tg.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      thud.connect(tg);
+      tg.connect(this.sfxGain);
+      thud.start(now);
+      thud.stop(now + 0.14);
+    }
 
     if (hasSuperScatter) {
       // Massive Super Scatter thunderbolt + cinematic BRAAAM + cathedral gong + choir!

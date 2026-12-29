@@ -109,18 +109,27 @@
           </button>
         </div>
 
-        <!-- Free Spins Active Medallions (Swaps in during Bonus) -->
+        <!-- Free Spins Active Greek Ionic Column + Winged Multiplier Medallion (Matches Real Slot) -->
         <div id="left-bonus-controls" class="left-bonus-stack hidden">
           <div id="bonus-mode-badge" class="bonus-mode-badge">⚡ FREE SPINS</div>
 
-          <div class="olympus-stat-plaque total-mult-plaque" id="total-mult-plaque">
-            <span id="lbl-total-mult-title" class="stat-plaque-label">TOTAL MULTIPLIER</span>
-            <span id="total-mult-value" class="stat-plaque-value">0×</span>
-          </div>
+          <div class="olympus-ionic-column">
+            <div class="olympus-stat-plaque total-mult-plaque" id="total-mult-plaque">
+              <span id="lbl-total-mult-title" class="stat-plaque-label">TOTAL MULTIPLIER</span>
+              <div class="mult-winged-emblem">
+                <span class="wing-left" aria-hidden="true"></span>
+                <span id="total-mult-value" class="stat-plaque-value">⚡</span>
+                <span class="wing-right" aria-hidden="true"></span>
+              </div>
+            </div>
 
-          <div class="olympus-stat-plaque fs-left-plaque">
-            <span id="lbl-fs-left-title" class="stat-plaque-label">FREE SPINS LEFT</span>
-            <span id="fs-left-value" class="stat-plaque-value fs-left-num">15</span>
+            <div class="ionic-capital" aria-hidden="true"></div>
+            <div class="ionic-shaft">
+              <div class="olympus-stat-plaque fs-left-plaque">
+                <span id="lbl-fs-left-title" class="stat-plaque-label">FREE SPINS LEFT</span>
+                <span id="fs-left-value" class="stat-plaque-value fs-left-num">15</span>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -133,7 +142,7 @@
         </section>
       </div>
 
-      <!-- CENTER COLUMN: Golden Banner + 6×5 PixiJS WebGL Cabinet -->
+      <!-- CENTER COLUMN: Golden Banner / Tumble Win Trapezoid + 6×5 PixiJS WebGL Cabinet -->
       <div class="center-reel-column">
         <div id="top-reel-banner" class="top-reel-banner">
           <span id="top-banner-text" class="top-banner-text">WIN UP TO 50,000X BET</span>
@@ -159,12 +168,14 @@
       </div>
     </main>
 
-    <!-- Authentic Pragmatic Play Bottom HUD Bar -->
+    <!-- Authentic Pragmatic Play Floating Bottom HUD -->
     <footer class="pragmatic-hud-bar">
       <div class="hud-left">
+        <div class="hud-icon-stack">
+          <button id="btn-audio-toggle" class="hud-icon-btn hud-icon-sm" type="button" title="Mute / Unmute Sound">🔊</button>
+          <button id="btn-music-toggle" class="hud-icon-btn hud-icon-sm" type="button" title="Toggle Music">🎵</button>
+        </div>
         <button id="btn-paytable" class="hud-icon-btn hud-info-btn" type="button" title="Paytable & Rules">i</button>
-        <button id="btn-audio-toggle" class="hud-icon-btn" type="button" title="Mute / Unmute Sound">🔊</button>
-        <button id="btn-music-toggle" class="hud-icon-btn" type="button" title="Toggle Music">🎵</button>
 
         <div class="hud-metric-group">
           <div class="hud-metric" id="credit-metric-box">
@@ -179,20 +190,20 @@
       </div>
 
       <div class="hud-center">
-        <div id="hud-status-line" class="hud-status-line">HOLD SPACE FOR TURBO SPIN</div>
-
         <div id="hud-win-box" class="hud-win-box hidden">
           <span id="lbl-hud-win" class="win-box-label">WIN</span>
           <span id="hud-win-amount" class="win-box-amount">€0.00</span>
         </div>
 
+        <div id="hud-status-line" class="hud-status-line">HOLD SPACE FOR TURBO SPIN</div>
+
         <div id="hud-bonus-display" class="hud-bonus-display hidden">
           <div class="hud-bonus-win-row">
-            <span id="lbl-hud-total-win" class="hud-bonus-win-label">TOTAL WIN</span>
+            <span id="lbl-hud-total-win" class="hud-bonus-win-label">WIN</span>
             <span id="hud-bonus-win-value" class="hud-bonus-win-value">€0.00</span>
           </div>
           <div class="hud-bonus-sub-row">
-            <span id="lbl-hud-fs-rem" class="hud-bonus-spins-label">FREE SPINS REMAINING</span>
+            <span id="lbl-hud-fs-rem" class="hud-bonus-spins-label">FREE SPINS LEFT</span>
             <span id="hud-bonus-spins-value" class="hud-bonus-spins-value">15</span>
           </div>
         </div>
@@ -207,21 +218,22 @@
           <div class="spin-btn-wrap">
             <span id="lbl-mobile-turbo" class="mobile-hold-turbo-hint">HOLD FOR TURBO</span>
             <button id="btn-spin" class="pragmatic-spin-btn" type="button" aria-label="Spin reels">
-              <span class="spin-crown-badge" aria-hidden="true">👑</span>
-              <svg class="spin-arrows-svg" viewBox="0 0 100 100" aria-hidden="true">
-                <path d="M 50 11 A 39 39 0 0 1 87 38" fill="none" stroke="currentColor" stroke-width="7.5" stroke-linecap="round" />
-                <polygon points="92,44 77,37 88,26" fill="currentColor" />
-                <path d="M 50 89 A 39 39 0 0 1 13 62" fill="none" stroke="currentColor" stroke-width="7.5" stroke-linecap="round" />
-                <polygon points="8,56 23,63 12,74" fill="currentColor" />
+              <svg class="spin-crown-svg" viewBox="0 0 36 28" aria-hidden="true">
+                <path d="M4 22 L2 8 L11 14 L18 4 L25 14 L34 8 L32 22 Z" fill="#ffffff" stroke="#180820" stroke-width="2" stroke-linejoin="round" />
               </svg>
-              <span class="spin-center-icon" aria-hidden="true">⚡</span>
+              <svg class="spin-arrows-svg" viewBox="0 0 100 100" aria-hidden="true">
+                <path d="M 50 14 A 36 36 0 0 1 85 41" fill="none" stroke="currentColor" stroke-width="7.5" stroke-linecap="round" />
+                <polygon points="91,47 75,39 87,27" fill="currentColor" />
+                <path d="M 50 86 A 36 36 0 0 1 15 59" fill="none" stroke="currentColor" stroke-width="7.5" stroke-linecap="round" />
+                <polygon points="9,53 25,61 13,73" fill="currentColor" />
+              </svg>
+              <span class="spin-stop-square" aria-hidden="true"></span>
             </button>
+            <button id="btn-autoplay" class="hud-autoplay-pill autoplay-btn" type="button">AUTOPLAY</button>
           </div>
 
           <button id="btn-bet-plus" class="bet-adjust-btn" type="button" aria-label="Increase bet">+</button>
         </div>
-
-        <button id="btn-autoplay" class="hud-pill-btn autoplay-btn" type="button">AUTOPLAY</button>
       </div>
 
       <!-- Bet Configurator Popover -->
@@ -255,7 +267,7 @@
     </footer>
 
     <!-- =====================================================================
-         NATIVE <dialog> MODALS (Modern Web Guidance compliant)
+         NATIVE <dialog> MODALS (Authentic Gates of Olympus Carved Stone Plaques)
          ===================================================================== -->
 
     <!-- 1. Intro Splash Modal -->
@@ -282,45 +294,117 @@
       </div>
     </dialog>
 
-    <!-- 2. Buy Free Spins (100×) / Buy Super Free Spins (500×) Confirmation Dialog -->
+    <!-- 2. Authentic Carved-Stone Buy Free Spins (100×) / Buy Super Free Spins (500×) Confirmation Dialog -->
     <dialog id="buy-bonus-dialog" class="olympus-dialog buy-dialog" closedby="any" aria-labelledby="buy-dialog-title">
-      <div class="olympus-marble-card buy-modal-card">
+      <div class="olympus-stone-plaque buy-modal-card">
         <div class="buy-modal-emblem" aria-hidden="true">⚡</div>
         <h2 id="buy-dialog-title" class="marble-dialog-title">BUY FREE SPINS</h2>
-        <p id="buy-dialog-desc" class="marble-dialog-desc"></p>
         <div id="buy-modal-cost" class="marble-dialog-cost">€200.00</div>
+        <p id="buy-dialog-desc" class="marble-dialog-desc"></p>
         <div class="modal-actions-row">
-          <button id="btn-cancel-buy" class="olympus-btn olympus-btn-cancel" type="button" autofocus>✕ <span id="lbl-btn-cancel">CANCEL</span></button>
-          <button id="btn-confirm-buy" class="olympus-btn olympus-btn-confirm" type="button">✓ <span id="lbl-btn-confirm">BUY NOW</span></button>
+          <button id="btn-cancel-buy" class="olympus-square-btn olympus-btn-cancel" type="button" autofocus aria-label="Cancel">
+            <span class="sq-icon">✕</span>
+            <span id="lbl-btn-cancel" class="sq-label">CANCEL</span>
+          </button>
+          <button id="btn-confirm-buy" class="olympus-square-btn olympus-btn-confirm" type="button" aria-label="Confirm Buy">
+            <span class="sq-icon">✓</span>
+            <span id="lbl-btn-confirm" class="sq-label">BUY NOW</span>
+          </button>
         </div>
       </div>
     </dialog>
 
-    <!-- 3. Free Spins Trigger & Super Scatter Instant Prize Splash -->
+    <!-- 3. Authentic Carved-Stone Greek "CONGRATULATIONS!" Plaque (Free Spins / Super Scatter / Retrigger) -->
     <dialog id="fs-trigger-dialog" class="olympus-dialog fs-trigger-dialog" aria-labelledby="fs-trigger-badge">
-      <div class="olympus-marble-card fs-trigger-card">
-        <div id="fs-trigger-badge" class="fs-trigger-badge">CONGRATULATIONS!</div>
+      <div class="olympus-congrats-plaque fs-trigger-card">
+        <!-- Ornate Winged Emerald Crest at Top Center -->
+        <div class="congrats-emerald-crest" aria-hidden="true">
+          <svg viewBox="0 0 220 74" class="crest-svg">
+            <defs>
+              <linearGradient id="crestGold" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#fff5b8" />
+                <stop offset="50%" stop-color="#f5b82e" />
+                <stop offset="100%" stop-color="#8c4d04" />
+              </linearGradient>
+              <linearGradient id="crestGem" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#b9ff9e" />
+                <stop offset="45%" stop-color="#22d44f" />
+                <stop offset="100%" stop-color="#0b6b28" />
+              </linearGradient>
+            </defs>
+            <!-- Left & Right Golden Wings -->
+            <path d="M84 36 C54 14, 24 8, 6 12 C22 24, 34 32, 18 36 C36 42, 48 44, 34 52 C56 54, 72 50, 88 46 Z" fill="url(#crestGold)" stroke="#5b2d02" stroke-width="2.5" />
+            <path d="M136 36 C166 14, 196 8, 214 12 C198 24, 186 32, 202 36 C184 42, 172 44, 186 52 C164 54, 148 50, 132 46 Z" fill="url(#crestGold)" stroke="#5b2d02" stroke-width="2.5" />
+            <!-- Gold Octagonal Medallion Setting -->
+            <polygon points="110,6 136,20 136,52 110,66 84,52 84,20" fill="url(#crestGold)" stroke="#5b2d02" stroke-width="3" />
+            <!-- Faceted Glowing Green Emerald -->
+            <polygon points="110,14 128,24 128,48 110,58 92,48 92,24" fill="url(#crestGem)" stroke="#d8ffbf" stroke-width="2" />
+            <polygon points="110,18 122,26 110,36 98,26" fill="#d8ffbf" opacity="0.55" />
+          </svg>
+        </div>
+
+        <div id="fs-trigger-badge" class="congrats-headline">CONGRATULATIONS!</div>
+
         <div id="fs-trigger-instant-wrap" class="fs-instant-prize-box hidden">
           <span id="lbl-fs-instant" class="fs-instant-label">SUPER SCATTER INSTANT PRIZE</span>
           <span id="fs-instant-amount" class="fs-instant-amount">€200.00</span>
           <span id="fs-instant-mult" class="fs-instant-mult">100× BET!</span>
         </div>
-        <div id="lbl-fs-won" class="fs-won-kicker">YOU WON</div>
-        <div id="fs-trigger-count" class="fs-big-number">15</div>
+
+        <div id="lbl-fs-won" class="fs-won-kicker">YOU HAVE WON</div>
+
+        <!-- Glowing Royal-Blue Glass Value Bar with Corner Sparkles (Exact Match to Real Slot) -->
+        <div class="congrats-blue-bar">
+          <span class="bar-sparkle sp-tl" aria-hidden="true">✦</span>
+          <span class="bar-sparkle sp-tr" aria-hidden="true">✦</span>
+          <span id="fs-trigger-count" class="fs-big-number">15</span>
+          <span class="bar-sparkle sp-bl" aria-hidden="true">✦</span>
+          <span class="bar-sparkle sp-br" aria-hidden="true">✦</span>
+        </div>
+
         <div id="fs-trigger-mode-word" class="fs-mode-word">FREE SPINS</div>
         <p id="fs-trigger-sub" class="fs-trigger-sub"></p>
-        <button id="btn-start-freespins" class="olympus-btn olympus-btn-gold" type="button" autofocus>ENTER OLYMPUS ⚡</button>
+        <button id="btn-start-freespins" class="congrats-continue-btn" type="button" autofocus>PRESS ANYWHERE TO CONTINUE</button>
       </div>
     </dialog>
 
-    <!-- 4. Frameless 3D Win Celebration / Max Win / Bonus Summary -->
+    <!-- 4. Authentic Winged Ribbon Win Celebration ("NICE!" / "MEGA!" / "SENSATIONAL!" / Bonus Summary) -->
     <div id="celebration-modal" class="overlay-modal celebration-modal-overlay hidden" aria-live="assertive">
+      <div class="celebration-radial-burst" aria-hidden="true"></div>
       <div class="celebration-card-frameless">
-        <div id="celebration-tier-badge" class="celebration-tier-badge">BIG WIN!</div>
-        <div id="celebration-amount" class="celebration-amount">€0.00</div>
+        <!-- Glowing Olympian Sword (revealed on MEGA / SUPER / SENSATIONAL / MAX WIN) -->
+        <svg class="celebration-sword-svg" viewBox="0 0 120 280" aria-hidden="true">
+          <defs>
+            <linearGradient id="bladeGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#c8b6ff" />
+              <stop offset="50%" stop-color="#ffffff" />
+              <stop offset="100%" stop-color="#9e7bff" />
+            </linearGradient>
+            <linearGradient id="hiltGold" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fff4b0" />
+              <stop offset="50%" stop-color="#f2b224" />
+              <stop offset="100%" stop-color="#874802" />
+            </linearGradient>
+          </defs>
+          <rect x="52" y="10" width="16" height="44" rx="4" fill="url(#hiltGold)" stroke="#4c2302" stroke-width="2" />
+          <path d="M20 56 Q60 36 100 56 L92 72 Q60 60 28 72 Z" fill="url(#hiltGold)" stroke="#4c2302" stroke-width="2.5" />
+          <polygon points="44,70 76,70 72,226 60,268 48,226" fill="url(#bladeGrad)" stroke="#462078" stroke-width="2.5" />
+          <line x1="60" y1="74" x2="60" y2="250" stroke="#e94bff" stroke-width="4" opacity="0.85" />
+        </svg>
+
+        <div id="celebration-tier-badge" class="celebration-tier-badge">NICE!</div>
+
+        <div class="celebration-winged-ribbon">
+          <span class="ribbon-wing ribbon-wing-l" aria-hidden="true"></span>
+          <div class="ribbon-center-body">
+            <div id="celebration-amount" class="celebration-amount">€0.00</div>
+          </div>
+          <span class="ribbon-wing ribbon-wing-r" aria-hidden="true"></span>
+        </div>
+
         <div id="celebration-subtext" class="celebration-subtext"></div>
         <button id="btn-dismiss-celebration" class="olympus-btn olympus-btn-gold celebration-collect-btn" type="button">COLLECT 💰</button>
-        <div id="lbl-press-key" class="celebration-key-hint">PRESS SPACE / ENTER OR CLICK ANYWHERE</div>
+        <div id="lbl-press-key" class="celebration-key-hint">PRESS ANYWHERE TO CONTINUE</div>
       </div>
     </div>
 
