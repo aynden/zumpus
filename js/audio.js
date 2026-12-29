@@ -106,6 +106,8 @@ export class OlympusAudioEngine {
 
     // Load high-impact orchestral SFX first so they are ready on the very first spin
     const files = {
+      bet_up:        'assets/audio/sfx_bet_up.mp3',
+      bet_down:      'assets/audio/sfx_bet_down.mp3',
       reel_drop:     'assets/audio/sfx_reel_drop.mp3',
       tumble_win:    'assets/audio/sfx_tumble_win.mp3',
       scatter_1:     'assets/audio/sfx_scatter_1.mp3',
@@ -377,6 +379,33 @@ export class OlympusAudioEngine {
     if (this.buffers.coin_drop) {
       this._playBuffer('coin_drop', { offset: 0.02, duration: 0.11, rate: 1.7, gainVal: 0.38 });
     }
+  }
+
+  /**
+   * Tactile Cabinet Micro-Switch clicker for + / - bet controls (Option #7).
+   * @param {number} dir - Positive for bet increase (+), negative for decrease (-).
+   */
+  playBetClick(dir = 1) {
+    this.init();
+    if (!this.sfxEnabled || !this.ctx) return;
+    const key = dir >= 0 ? 'bet_up' : 'bet_down';
+    if (this.buffers[key]) {
+      this._playBuffer(key, { gainVal: 0.82 });
+      return;
+    }
+    // Instant procedural fallback if sample is still decoding on the very first click
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(dir >= 0 ? 620 : 470, now);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.24, now + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
+    osc.connect(g);
+    g.connect(this.sfxBus);
+    osc.start(now);
+    osc.stop(now + 0.032);
   }
 
   playSpinStart() {

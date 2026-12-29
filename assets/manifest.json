@@ -35,6 +35,8 @@
     "bgm_bonus": "assets/audio/bgm_olympus_bonus.mp3",
     "sfx_coins": "assets/audio/sfx_coins.ogg",
     "sfx_coin_drop": "assets/audio/sfx_coin_drop.ogg",
+    "sfx_bet_up": "assets/audio/sfx_bet_up.mp3",
+    "sfx_bet_down": "assets/audio/sfx_bet_down.mp3",
     "sfx_reel_drop": "assets/audio/sfx_reel_drop.mp3",
     "sfx_tumble_win": "assets/audio/sfx_tumble_win.mp3",
     "sfx_scatter_1": "assets/audio/sfx_scatter_1.mp3",

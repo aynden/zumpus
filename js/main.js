@@ -694,7 +694,7 @@ class OlympusApp {
     this.dom.btnMaxBet?.addEventListener('click', () => {
       if (this.isSpinning || this.engine.inFreeSpins) return;
       this._ensureAudioStarted();
-      this.audio.playButtonClick();
+      this.audio.playBetClick(1);
       this.cplIdx = GAME_CONFIG.COINS_PER_LINE_OPTIONS.length - 1;
       this.cvIdx = GAME_CONFIG.COIN_VALUE_OPTIONS.length - 1;
       this.updateHUD();
@@ -834,7 +834,7 @@ class OlympusApp {
   stepBet(dir) {
     if (this.isSpinning || this.isBonusSequenceActive || this.engine.inFreeSpins) return;
     this._ensureAudioStarted();
-    this.audio.playButtonClick();
+    this.audio.playBetClick(dir);
     const cur = this.getBaseBet();
     let idx = this.betLadder.findIndex(item => Math.abs(item.bet - cur) < 0.005);
     if (idx < 0) idx = 0;
@@ -847,7 +847,8 @@ class OlympusApp {
 
   adjustCoinsPerLine(dir) {
     if (this.isSpinning || this.engine.inFreeSpins) return;
-    this.audio.playButtonClick();
+    this._ensureAudioStarted();
+    this.audio.playBetClick(dir);
     this.cplIdx = Math.max(0, Math.min(GAME_CONFIG.COINS_PER_LINE_OPTIONS.length - 1, this.cplIdx + dir));
     this.updateHUD();
     this.renderPaytable();
@@ -855,7 +856,8 @@ class OlympusApp {
 
   adjustCoinValue(dir) {
     if (this.isSpinning || this.engine.inFreeSpins) return;
-    this.audio.playButtonClick();
+    this._ensureAudioStarted();
+    this.audio.playBetClick(dir);
     this.cvIdx = Math.max(0, Math.min(GAME_CONFIG.COIN_VALUE_OPTIONS.length - 1, this.cvIdx + dir));
     this.updateHUD();
     this.renderPaytable();
