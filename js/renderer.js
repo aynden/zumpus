@@ -1,0 +1,960 @@
+/**
+ * Gates of Olympus Super Scatter™ — PixiJS v7 WebGL + Custom GLSL + GSAP v3 Renderer
+ *
+ * Authentic Pragmatic Play visual architecture:
+ *  1. 6×5 ornate gold-framed dark crimson cabinet (Base Game) morphing smoothly into electric
+ *     royal storm-violet marble during Free Spins / Super Free Spins.
+ *  2. Staggered 6-column cascade drops, scatter anticipation glow beams, and snappy tumble physics:
+ *     winning 8+ clusters glow, display EUR popups, shatter into gem shards, survivors fall under
+ *     gravity, and fresh symbols tumble in from above.
+ *  3. Winged Multiplier Orbs (2×–500×) with high-contrast blazing multiplier typography, jagged
+ *     Zeus lightning bolts arcing from Zeus on the right into every orb, and luminous orb-value
+ *     projectiles flying into the win banner / Free Spins Total Multiplier.
+ */
+
+import * as PIXI from './vendor/pixi.min.mjs';
+import { GAME_CONFIG, SYMBOLS, ORB_TEXTURES } from './config.js';
+
+export class OlympusRenderer {
+  constructor(canvas, audio, vfx3d = null, i18n = null) {
+    this.canvas = canvas;
+    this.audio = audio;
+    this.vfx3d = vfx3d;
+    this.i18n = i18n;
+
+    this.width = 1140;
+    this.height = 820;
+    this.cols = GAME_CONFIG.COLS;
+    this.rows = GAME_CONFIG.ROWS;
+
+    this.padX = 34;
+    this.padY = 30;
+    this.gridW = this.width - this.padX * 2;
+    this.gridH = this.height - this.padY * 2;
+    this.cellW = this.gridW / this.cols;
+    this.cellH = this.gridH / this.rows;
+
+    this.app = new PIXI.Application({
+      view: this.canvas,
+      width: this.width,
+      height: this.height,
+      backgroundAlpha: 0,
+      antialias: true,
+      resolution: Math.min(window.devicePixelRatio || 1, 2),
+      autoDensity: false
+    });
+    this.canvas.style.width = '100%';
+    this.canvas.style.height = '100%';
+
+    this.root = new PIXI.Container();
+    this.app.stage.addChild(this.root);
+
+    // Layer 1: Cabinet interior panels (crimson -> storm violet) + shimmer shader
+    this.backLayer = new PIXI.Container();
+    this.root.addChild(this.backLayer);
+
+    // Layer 2: Anticipation column glow beams (behind symbols)
+    this.anticipationLayer = new PIXI.Container();
+    this.root.addChild(this.anticipationLayer);
+
+    // Layer 3: Clipped 6×5 symbols container
+    this.reelsLayer = new PIXI.Container();
+    this.root.addChild(this.reelsLayer);
+
+    this.reelsMask = new PIXI.Graphics();
+    this.reelsMask.beginFill(0xffffff);
+    this.reelsMask.drawRoundedRect(this.padX, this.padY, this.gridW, this.gridH, 10);
+    this.reelsMask.endFill();
+    this.root.addChild(this.reelsMask);
+    this.reelsLayer.mask = this.reelsMask;
+
+    // Layer 4: Ornate sculpted golden cabinet frame & corner horns
+    this.frameLayer = new PIXI.Container();
+    this.root.addChild(this.frameLayer);
+
+    // Layer 5: Unclipped breakout VFX (lightning bolts, shattering shards, flying orb values, win popups)
+    this.fxLayer = new PIXI.Container();
+    this.root.addChild(this.fxLayer);
+
+    this.lightningGfx = new PIXI.Graphics();
+    this.fxLayer.addChild(this.lightningGfx);
+
+    this.textures = {};
+    this.grid = null;
+    this.cellNodes = Array.from({ length: this.cols }, () => new Array(this.rows).fill(null));
+    this.anticipationBeams = [];
+    this.baseColsGfx = [];
+    this.bonusColsGfx = [];
+
+    this.isFreeSpins = false;
+    this.bonusMix = 0;
+
+    this.particles = [];
+    this.floatingPopups = [];
+    this.activeLightning = [];
+    this.shakeTime = 0;
+    this.shakeMag = 0;
+    this.elapsed = 0;
+
+    this.stageShimmerFilter = null;
+  }
+
+  cellCenterX(col) {
+    return this.padX + col * this.cellW + this.cellW * 0.5;
+  }
+
+  cellCenterY(row) {
+    return this.padY + row * this.cellH + this.cellH * 0.5;
+  }
+
+  _toScreenNorm(px, py) {
+    if (this.vfx3d) {
+      return this.vfx3d.canvasCoordsToScreenNorm(this.canvas, px, py, this.width, this.height);
+    }
+    return { nx: px / this.width, ny: py / this.height };
+  }
+
+  setFreeSpinsMode(active) {
+    this.isFreeSpins = Boolean(active);
+    if (this.vfx3d) this.vfx3d.setFreeSpinsMode(active);
+  }
+
+  _initShaders() {
+    const frag = `
+      varying vec2 vTextureCoord;
+      uniform sampler2D uSampler;
+      uniform float uTime;
+      uniform float uBonusMix;
+
+      void main(void) {
+        vec4 base = texture2D(uSampler, vTextureCoord);
+        float beam = pow(max(0.0, sin(vTextureCoord.x * 5.0 + vTextureCoord.y * 1.4 - uTime * 0.55)), 3.0);
+        vec3 warmGold = vec3(1.0, 0.78, 0.35) * beam * 0.08;
+        vec3 electricStorm = vec3(0.32, 0.78, 1.0) * beam * 0.14;
+        vec3 glow = mix(warmGold, electricStorm, uBonusMix);
+        gl_FragColor = vec4(base.rgb + glow * base.a, base.a);
+      }
+    `;
+    try {
+      this.stageShimmerFilter = new PIXI.Filter(undefined, frag, { uTime: 0, uBonusMix: 0 });
+    } catch (err) {
+      console.warn('Shimmer filter fallback:', err);
+    }
+  }
+
+  async loadAssets() {
+    if (document.fonts && document.fonts.ready) {
+      await document.fonts.ready;
+    }
+
+    const toLoad = [];
+    for (const sym of Object.values(SYMBOLS)) {
+      if (sym.image && sym.id !== 'MULTIPLIER') {
+        toLoad.push({ key: sym.id, url: sym.image });
+      }
+    }
+    for (const [orbKey, url] of Object.entries(ORB_TEXTURES)) {
+      toLoad.push({ key: orbKey, url });
+    }
+
+    await Promise.all(
+      toLoad.map(
+        item =>
+          new Promise(resolve => {
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => {
+              this.textures[item.key] = PIXI.Texture.from(img);
+              resolve();
+            };
+            img.onerror = () => {
+              console.warn('Failed to load texture:', item.url);
+              resolve();
+            };
+            img.src = item.url;
+          })
+      )
+    );
+
+    this._generateSparkTexture();
+    this._initShaders();
+    this._buildOlympusCabinet();
+  }
+
+  _generateSparkTexture() {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.35, 'rgba(255,230,120,0.88)');
+    g.addColorStop(1, 'rgba(255,160,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(32, 32, 30, 0, Math.PI * 2);
+    ctx.fill();
+    this.textures.SPARK = PIXI.Texture.from(c);
+  }
+
+  _buildOlympusCabinet() {
+    // 1. Interior dark crimson (Base) & deep storm indigo (Free Spins) panels
+    for (let c = 0; c < this.cols; c++) {
+      const rx = this.padX + c * this.cellW;
+
+      const baseCol = new PIXI.Graphics();
+      baseCol.beginFill(c % 2 === 0 ? 0x4b0b0c : 0x41080a, 0.96);
+      baseCol.drawRect(rx, this.padY, this.cellW, this.gridH);
+      baseCol.endFill();
+      // Subtle engraved vertical Greek chevron texture inside crimson marble
+      baseCol.lineStyle(1, 0x7a1a1c, 0.25);
+      for (let y = this.padY + 34; y < this.padY + this.gridH - 20; y += 68) {
+        baseCol.moveTo(rx + 18, y);
+        baseCol.lineTo(rx + this.cellW * 0.5, y - 16);
+        baseCol.lineTo(rx + this.cellW - 18, y);
+      }
+      this.backLayer.addChild(baseCol);
+      this.baseColsGfx.push(baseCol);
+
+      const bonusCol = new PIXI.Graphics();
+      bonusCol.beginFill(c % 2 === 0 ? 0x260c4b : 0x1e083d, 0.97);
+      bonusCol.drawRect(rx, this.padY, this.cellW, this.gridH);
+      bonusCol.endFill();
+      bonusCol.lineStyle(1, 0x56c8ff, 0.22);
+      for (let y = this.padY + 34; y < this.padY + this.gridH - 20; y += 68) {
+        bonusCol.moveTo(rx + 18, y);
+        bonusCol.lineTo(rx + this.cellW * 0.5, y - 16);
+        bonusCol.lineTo(rx + this.cellW - 18, y);
+      }
+      bonusCol.alpha = 0;
+      this.backLayer.addChild(bonusCol);
+      this.bonusColsGfx.push(bonusCol);
+
+      // Anticipation glow beam per column
+      const beam = new PIXI.Graphics();
+      beam.beginFill(0xffe166, 0.26);
+      beam.drawRect(rx + 2, this.padY, this.cellW - 4, this.gridH);
+      beam.endFill();
+      beam.lineStyle(4, 0x56e8ff, 0.85);
+      beam.drawRect(rx + 3, this.padY + 2, this.cellW - 6, this.gridH - 4);
+      beam.alpha = 0;
+      this.anticipationLayer.addChild(beam);
+      this.anticipationBeams.push(beam);
+    }
+
+    if (this.stageShimmerFilter) {
+      this.backLayer.filters = [this.stageShimmerFilter];
+    }
+
+    // 2. Vertical golden dividers between the 6 columns
+    const dividers = new PIXI.Graphics();
+    for (let c = 1; c < this.cols; c++) {
+      const dx = this.padX + c * this.cellW;
+      dividers.lineStyle(3, 0x2a0506, 0.9);
+      dividers.moveTo(dx, this.padY);
+      dividers.lineTo(dx, this.padY + this.gridH);
+      dividers.lineStyle(1.6, 0xd8a33a, 0.65);
+      dividers.moveTo(dx, this.padY);
+      dividers.lineTo(dx, this.padY + this.gridH);
+    }
+    this.frameLayer.addChild(dividers);
+
+    // 3. Sculpted 24K golden Olympian outer frame with winged corner spears (matching screenshot!)
+    const frame = new PIXI.Graphics();
+    // Outer deep bronze shadow outline
+    frame.lineStyle(18, 0x522903, 1);
+    frame.drawRoundedRect(this.padX - 6, this.padY - 6, this.gridW + 12, this.gridH + 12, 14);
+    // Main rich gold bar
+    frame.lineStyle(12, 0xd9961e, 1);
+    frame.drawRoundedRect(this.padX - 6, this.padY - 6, this.gridW + 12, this.gridH + 12, 14);
+    // Bright specular 24K gold bevel ridge
+    frame.lineStyle(4, 0xfff0a3, 0.95);
+    frame.drawRoundedRect(this.padX - 6, this.padY - 6, this.gridW + 12, this.gridH + 12, 14);
+    // Inner crimson-gold recessed lip
+    frame.lineStyle(3, 0x6b2f06, 0.92);
+    frame.drawRoundedRect(this.padX + 1, this.padY + 1, this.gridW - 2, this.gridH - 2, 10);
+
+    // Sculpted spear-horn corner ornaments (top-left, top-right, bottom-left, bottom-right)
+    const drawCornerWing = (x, y, sx, sy) => {
+      frame.lineStyle(3, 0x522903, 1);
+      frame.beginFill(0xf4b632, 1);
+      frame.moveTo(x - sx * 12, y - sy * 12);
+      frame.lineTo(x + sx * 52, y - sy * 4);
+      frame.lineTo(x + sx * 22, y + sy * 14);
+      frame.lineTo(x + sx * 8, y + sy * 46);
+      frame.lineTo(x - sx * 10, y + sy * 22);
+      frame.closePath();
+      frame.endFill();
+
+      frame.lineStyle(2, 0xfff5b8, 0.95);
+      frame.moveTo(x - sx * 4, y - sy * 4);
+      frame.lineTo(x + sx * 36, y);
+      frame.moveTo(x - sx * 4, y - sy * 4);
+      frame.lineTo(x + sx * 4, y + sy * 32);
+    };
+
+    drawCornerWing(this.padX - 6, this.padY - 6, 1, 1);
+    drawCornerWing(this.padX + this.gridW + 6, this.padY - 6, -1, 1);
+    drawCornerWing(this.padX - 6, this.padY + this.gridH + 6, 1, -1);
+    drawCornerWing(this.padX + this.gridW + 6, this.padY + this.gridH + 6, -1, -1);
+
+    this.frameLayer.addChild(frame);
+  }
+
+  /**
+   * Builds a single PixiJS symbol display node (regular symbol, Zeus Scatter, Super Scatter, or Winged Multiplier Orb)
+   */
+  _createCellNode(cell) {
+    const container = new PIXI.Container();
+    container._cell = cell;
+
+    // Subtle win highlight aura (hidden until winning)
+    const winAura = new PIXI.Graphics();
+    const auraColor = cell.id === 'SUPER_SCATTER' ? 0x4be8ff : 0xffdf5e;
+    winAura.beginFill(auraColor, 0.30);
+    winAura.drawRoundedRect(-this.cellW * 0.45, -this.cellH * 0.45, this.cellW * 0.9, this.cellH * 0.9, 14);
+    winAura.endFill();
+    winAura.lineStyle(4, auraColor, 0.95);
+    winAura.drawRoundedRect(-this.cellW * 0.45, -this.cellH * 0.45, this.cellW * 0.9, this.cellH * 0.9, 14);
+    winAura.alpha = 0;
+    container.addChild(winAura);
+    container._winAura = winAura;
+
+    let tex = null;
+    if (cell.id === 'MULTIPLIER') {
+      const tierKey = cell.orbTier?.key || 'ORB_GREEN';
+      tex = this.textures[tierKey] || this.textures.ORB_RED;
+    } else {
+      tex = this.textures[cell.id];
+    }
+
+    const maxW = this.cellW * (cell.id === 'MULTIPLIER' ? 0.94 : 0.88);
+    const maxH = this.cellH * (cell.id === 'MULTIPLIER' ? 0.94 : 0.88);
+
+    if (tex) {
+      const sprite = new PIXI.Sprite(tex);
+      sprite.anchor.set(0.5);
+      const sc = Math.min(maxW / tex.width, maxH / tex.height);
+      sprite.scale.set(sc);
+      container.addChild(sprite);
+      container._sprite = sprite;
+    }
+
+    // Dynamic blazing multiplier typography overlaid right over the Winged Orb core!
+    if (cell.id === 'MULTIPLIER' && cell.orbValue) {
+      const valStr = `${cell.orbValue}x`;
+      const fontSize = cell.orbValue >= 100 ? 34 : cell.orbValue >= 10 ? 38 : 42;
+      const textStyle = new PIXI.TextStyle({
+        fontFamily: '"Cinzel", "Rubik", "Arial Black", serif',
+        fontSize,
+        fontWeight: '900',
+        fill: ['#ffffff', '#fff29c', '#ffae19'],
+        fillGradientType: 0,
+        stroke: '#240702',
+        strokeThickness: 7,
+        dropShadow: true,
+        dropShadowColor: cell.orbValue >= 100 ? '#ff3b30' : '#000000',
+        dropShadowBlur: 8,
+        dropShadowDistance: 2
+      });
+      const label = new PIXI.Text(valStr, textStyle);
+      label.anchor.set(0.5);
+      label.y = 4;
+      container.addChild(label);
+      container._orbLabel = label;
+    }
+
+    // Electric halo pulse marker for Super Scatters
+    if (cell.id === 'SUPER_SCATTER') {
+      const ring = new PIXI.Graphics();
+      ring.lineStyle(3, 0x56ecff, 0.85);
+      ring.drawCircle(0, 0, Math.min(this.cellW, this.cellH) * 0.44);
+      container.addChildAt(ring, 0);
+      container._superRing = ring;
+    }
+
+    return container;
+  }
+
+  /**
+   * Immediately renders a static 6×5 grid (initial load)
+   */
+  setGrid(grid) {
+    this.grid = grid;
+    this.reelsLayer.removeChildren();
+    this.cellNodes = Array.from({ length: this.cols }, () => new Array(this.rows).fill(null));
+
+    for (let c = 0; c < this.cols; c++) {
+      for (let r = 0; r < this.rows; r++) {
+        const node = this._createCellNode(grid[c][r]);
+        node.x = this.cellCenterX(c);
+        node.y = this.cellCenterY(r);
+        this.reelsLayer.addChild(node);
+        this.cellNodes[c][r] = node;
+      }
+    }
+  }
+
+  /**
+   * Animates clearing the previous grid and dropping the new 6×5 grid column by column
+   */
+  async animateSpinDrop(initialGrid, { turbo = false } = {}) {
+    const speed = turbo ? 0.52 : 1.0;
+
+    // 1. Drop old symbols swiftly out through bottom
+    const exitPromises = [];
+    for (let c = 0; c < this.cols; c++) {
+      for (let r = 0; r < this.rows; r++) {
+        const oldNode = this.cellNodes[c][r];
+        if (!oldNode) continue;
+        exitPromises.push(
+          new Promise(resolve => {
+            window.gsap.to(oldNode, {
+              y: oldNode.y + this.gridH + 140,
+              duration: 0.20 * speed,
+              delay: c * 0.025 * speed,
+              ease: 'power2.in',
+              onComplete: () => {
+                oldNode.destroy({ children: true });
+                resolve();
+              }
+            });
+          })
+        );
+      }
+    }
+    await Promise.all(exitPromises);
+
+    this.reelsLayer.removeChildren();
+    this.grid = initialGrid;
+    this.cellNodes = Array.from({ length: this.cols }, () => new Array(this.rows).fill(null));
+
+    // 2. Cascade new 6 columns in from above with Scatter Anticipation detection!
+    let scattersSeen = 0;
+    let riserStarted = false;
+
+    for (let c = 0; c < this.cols; c++) {
+      const anticipateThisCol = scattersSeen >= 3 && !turbo;
+      if (anticipateThisCol) {
+        if (!riserStarted) {
+          riserStarted = true;
+          this.audio?.startAnticipationRiser();
+        }
+        window.gsap.to(this.anticipationBeams[c], { alpha: 1, duration: 0.16 });
+      }
+
+      const colPromises = [];
+      let colHasScatter = false;
+      let colHasSuper = false;
+      let colMaxOrb = 0;
+
+      for (let r = this.rows - 1; r >= 0; r--) {
+        const cell = initialGrid[c][r];
+        const node = this._createCellNode(cell);
+        const targetX = this.cellCenterX(c);
+        const targetY = this.cellCenterY(r);
+        node.x = targetX;
+        node.y = targetY - this.gridH - 120 - (this.rows - 1 - r) * 32;
+        this.reelsLayer.addChild(node);
+        this.cellNodes[c][r] = node;
+
+        if (cell.id === 'SCATTER') colHasScatter = true;
+        if (cell.id === 'SUPER_SCATTER') colHasSuper = true;
+        if (cell.id === 'MULTIPLIER' && cell.orbValue > colMaxOrb) colMaxOrb = cell.orbValue;
+
+        const dropDur = (anticipateThisCol ? 0.44 : 0.28) * speed;
+        const rowDelay = (this.rows - 1 - r) * 0.022 * speed;
+
+        colPromises.push(
+          new Promise(resolve => {
+            window.gsap.to(node, {
+              y: targetY,
+              duration: dropDur,
+              delay: rowDelay,
+              ease: 'back.out(0.85)',
+              onComplete: resolve
+            });
+          })
+        );
+      }
+
+      if (anticipateThisCol) {
+        await Promise.all(colPromises);
+        window.gsap.to(this.anticipationBeams[c], { alpha: 0, duration: 0.22 });
+      } else {
+        await new Promise(r => setTimeout(r, (turbo ? 42 : 76)));
+      }
+
+      if (colHasScatter || colHasSuper) scattersSeen++;
+
+      this.audio?.playReelDrop(c, {
+        hasScatter: colHasScatter,
+        hasSuperScatter: colHasSuper,
+        scatterCount: scattersSeen,
+        orbValue: colMaxOrb
+      });
+
+      if (colHasSuper) {
+        const sRow = initialGrid[c].findIndex(x => x.id === 'SUPER_SCATTER');
+        if (sRow >= 0) {
+          this.triggerShake(9, 0.25);
+          this._spawnBurst(this.cellCenterX(c), this.cellCenterY(sRow), 0x4be8ff, 22);
+        }
+      }
+
+      if (c === this.cols - 1 && !anticipateThisCol) {
+        await Promise.all(colPromises);
+      }
+    }
+
+    if (riserStarted) {
+      this.audio?.stopAnticipationRiser();
+    }
+    this.anticipationBeams.forEach(b => (b.alpha = 0));
+  }
+
+  /**
+   * Animates a single Tumble step:
+   *  1. Highlight winning 8+ clusters + floating EUR popups + live Tumble History callback
+   *  2. Shatter winning symbols into sparkling colored shards
+   *  3. Gravity-drop surviving symbols & orbs + cascade fresh symbols from top
+   */
+  async animateTumbleStep(step, { turbo = false, onClusterWin = null } = {}) {
+    const speed = turbo ? 0.55 : 1.0;
+
+    // 1. Pulse winning clusters & show per-cluster EUR popup
+    this.audio?.playTumbleWin(step.stepIndex);
+    const winningNodes = [];
+
+    for (const cluster of step.clusters) {
+      if (onClusterWin) onClusterWin(cluster);
+
+      // Compute centroid of cluster for floating payout callout
+      let sumX = 0;
+      let sumY = 0;
+      for (const pos of cluster.positions) {
+        const node = this.cellNodes[pos.col]?.[pos.row];
+        if (node) {
+          winningNodes.push({ node, col: pos.col, row: pos.row, color: SYMBOLS[cluster.symbolId]?.color || '#ffd740' });
+          if (node._winAura) node._winAura.alpha = 1;
+          window.gsap.to(node.scale, {
+            x: 1.15,
+            y: 1.15,
+            duration: 0.18 * speed,
+            yoyo: true,
+            repeat: 1,
+            ease: 'sine.inOut'
+          });
+        }
+        sumX += this.cellCenterX(pos.col);
+        sumY += this.cellCenterY(pos.row);
+      }
+
+      const cx = sumX / cluster.positions.length;
+      const cy = sumY / cluster.positions.length;
+      const labelText = this.i18n ? this.i18n.formatEuro(cluster.payout) : `€${cluster.payout.toFixed(2)}`;
+      this.spawnFloatingPopup(cx, cy, labelText, '#ffe875', 34);
+    }
+
+    await new Promise(r => setTimeout(r, 420 * speed));
+
+    // 2. Shatter winning cells into colored gem shards + 3D gold sparks
+    const explodePromises = winningNodes.map(({ node, col, row, color }) => {
+      const px = this.cellCenterX(col);
+      const py = this.cellCenterY(row);
+      const colorNum = parseInt(color.replace('#', ''), 16) || 0xffd740;
+      this._spawnBurst(px, py, colorNum, 10);
+      if (this.vfx3d && Math.random() < 0.35) {
+        const norm = this._toScreenNorm(px, py);
+        this.vfx3d.burstSparks(norm.nx, norm.ny, 4, 0.7);
+      }
+
+      return new Promise(resolve => {
+        window.gsap.to(node, {
+          alpha: 0,
+          duration: 0.22 * speed,
+          ease: 'power2.in',
+          onComplete: () => {
+            node.destroy({ children: true });
+            resolve();
+          }
+        });
+        window.gsap.to(node.scale, {
+          x: 1.38,
+          y: 1.38,
+          duration: 0.22 * speed,
+          ease: 'power2.out'
+        });
+      });
+    });
+
+    await Promise.all(explodePromises);
+
+    // 3. Reconstruct cellNodes via gravity moves + top spawns
+    const nextNodes = Array.from({ length: this.cols }, () => new Array(this.rows).fill(null));
+    const dropPromises = [];
+    let newOrbMax = 0;
+
+    for (const colDrop of step.columnDrops) {
+      const c = colDrop.col;
+
+      // Move surviving nodes smoothly downward
+      for (const mv of colDrop.moves) {
+        const survivingNode = this.cellNodes[c][mv.fromRow];
+        if (!survivingNode) continue;
+        nextNodes[c][mv.toRow] = survivingNode;
+        const targetY = this.cellCenterY(mv.toRow);
+        if (mv.fromRow !== mv.toRow) {
+          dropPromises.push(
+            new Promise(resolve => {
+              window.gsap.to(survivingNode, {
+                y: targetY,
+                duration: (0.24 + (mv.toRow - mv.fromRow) * 0.04) * speed,
+                ease: 'bounce.out',
+                onComplete: resolve
+              });
+            })
+          );
+        }
+      }
+
+      // Drop fresh newly spawned symbols from above
+      for (const sp of colDrop.spawns) {
+        const node = this._createCellNode(sp.cell);
+        const targetY = this.cellCenterY(sp.toRow);
+        node.x = this.cellCenterX(c);
+        node.y = this.padY - (sp.spawnOrder + 1) * this.cellH - 35;
+        this.reelsLayer.addChild(node);
+        nextNodes[c][sp.toRow] = node;
+
+        if (sp.cell.id === 'MULTIPLIER' && sp.cell.orbValue > newOrbMax) {
+          newOrbMax = sp.cell.orbValue;
+        }
+
+        dropPromises.push(
+          new Promise(resolve => {
+            window.gsap.to(node, {
+              y: targetY,
+              duration: (0.30 + sp.spawnOrder * 0.045) * speed,
+              delay: c * 0.02 * speed,
+              ease: 'back.out(0.8)',
+              onComplete: resolve
+            });
+          })
+        );
+      }
+    }
+
+    this.cellNodes = nextNodes;
+    this.grid = step.gridAfter;
+
+    await Promise.all(dropPromises);
+    this.audio?.playTumbleRefill(newOrbMax);
+  }
+
+  /**
+   * Zeus Lightning Strike & Winged Multiplier Orb Collection Choreography!
+   * Fires jagged electric bolts from Zeus (right side) into every orb on the grid,
+   * then launches luminous multiplier projectiles toward the top win banner (or Total Multiplier plaque).
+   */
+  async animateMultiplierCollection(finalOrbs, { isFreeSpins = false, turbo = false, onOrbCollected = null } = {}) {
+    if (!finalOrbs || finalOrbs.length === 0) return;
+    const speed = turbo ? 0.55 : 1.0;
+
+    // 1. Zeus hurls crackling lightning bolts from the right edge into each Multiplier Orb!
+    const zeusOriginX = this.width + 65;
+    const zeusOriginY = this.height * 0.42;
+
+    for (let i = 0; i < finalOrbs.length; i++) {
+      const orb = finalOrbs[i];
+      const tx = this.cellCenterX(orb.col);
+      const ty = this.cellCenterY(orb.row);
+
+      this.spawnLightningBolt(zeusOriginX, zeusOriginY, tx, ty, orb.value >= 50 ? 0xffd740 : 0x56ecff, 0.42 * speed);
+      this._spawnBurst(tx, ty, orb.tier?.color || 0xffd740, 20);
+      this.triggerShake(orb.value >= 50 ? 12 : 6, 0.24);
+      this.audio?.playZeusLightning(orb.value);
+
+      if (this.vfx3d) {
+        const norm = this._toScreenNorm(tx, ty);
+        this.vfx3d.spawnShockwave(norm.nx, norm.ny, orb.tier?.color || 0x56e4ff, orb.value >= 50 ? 3.8 : 2.6);
+        if (orb.value >= 25) {
+          this.vfx3d.burstBolts(norm.nx, norm.ny, 6, 1.05);
+        }
+      }
+
+      const node = this.cellNodes[orb.col]?.[orb.row];
+      if (node) {
+        window.gsap.to(node.scale, {
+          x: 1.32,
+          y: 1.32,
+          duration: 0.22 * speed,
+          yoyo: true,
+          repeat: 1,
+          ease: 'back.out(2)'
+        });
+      }
+
+      await new Promise(r => setTimeout(r, 150 * speed));
+    }
+
+    await new Promise(r => setTimeout(r, 180 * speed));
+
+    // 2. Fly glowing orb-value badges up to the top win banner (or left Total Multiplier in Free Spins)
+    const destX = isFreeSpins ? 45 : this.width * 0.5;
+    const destY = isFreeSpins ? 185 : 22;
+
+    const flyPromises = finalOrbs.map((orb, idx) => {
+      return new Promise(resolve => {
+        const sx = this.cellCenterX(orb.col);
+        const sy = this.cellCenterY(orb.row);
+
+        const badge = new PIXI.Text(`${orb.value}×`, new PIXI.TextStyle({
+          fontFamily: '"Cinzel", "Rubik", "Arial Black", serif',
+          fontSize: 44,
+          fontWeight: '900',
+          fill: ['#ffffff', '#fff08a', '#ff9f1a'],
+          stroke: '#2b0603',
+          strokeThickness: 8,
+          dropShadow: true,
+          dropShadowColor: '#56e8ff',
+          dropShadowBlur: 12
+        }));
+        badge.anchor.set(0.5);
+        badge.x = sx;
+        badge.y = sy;
+        this.fxLayer.addChild(badge);
+
+        window.gsap.to(badge, {
+          x: destX,
+          y: destY,
+          duration: 0.44 * speed,
+          delay: idx * 0.08 * speed,
+          ease: 'power2.inOut',
+          onComplete: () => {
+            this._spawnBurst(destX, destY, 0xffe46b, 18);
+            this.audio?.playOrbImpact(orb.value);
+            if (onOrbCollected) onOrbCollected(orb.value);
+            badge.destroy();
+            resolve();
+          }
+        });
+        window.gsap.to(badge.scale, {
+          x: 1.35,
+          y: 1.35,
+          duration: 0.22 * speed,
+          delay: idx * 0.08 * speed,
+          yoyo: true,
+          repeat: 1
+        });
+      });
+    });
+
+    await Promise.all(flyPromises);
+    this.triggerShake(10, 0.28);
+  }
+
+  /**
+   * Dramatic Scatter / Super Scatter Trigger Celebration on the Reels
+   */
+  async animateScatterTrigger(positions, { hasSuperScatter = false, turbo = false } = {}) {
+    const speed = turbo ? 0.55 : 1.0;
+    const zeusOriginX = this.width + 65;
+    const zeusOriginY = this.height * 0.40;
+
+    for (const pos of positions) {
+      const tx = this.cellCenterX(pos.col);
+      const ty = this.cellCenterY(pos.row);
+      const isSuper = pos.cell?.id === 'SUPER_SCATTER';
+
+      this.spawnLightningBolt(zeusOriginX, zeusOriginY, tx, ty, isSuper ? 0x4be8ff : 0xffdf66, 0.55 * speed);
+      this._spawnBurst(tx, ty, isSuper ? 0x4be8ff : 0xffd740, isSuper ? 32 : 20);
+
+      const node = this.cellNodes[pos.col]?.[pos.row];
+      if (node) {
+        if (node._winAura) node._winAura.alpha = 1;
+        window.gsap.to(node.scale, {
+          x: 1.28,
+          y: 1.28,
+          duration: 0.28 * speed,
+          yoyo: true,
+          repeat: 2,
+          ease: 'sine.inOut'
+        });
+      }
+
+      if (this.vfx3d) {
+        const norm = this._toScreenNorm(tx, ty);
+        this.vfx3d.spawnShockwave(norm.nx, norm.ny, isSuper ? 0x4be8ff : 0xffd740, isSuper ? 4.5 : 3.2);
+        if (isSuper) {
+          this.vfx3d.burstBolts(norm.nx, norm.ny, 10, 1.2);
+        }
+      }
+    }
+
+    this.triggerShake(hasSuperScatter ? 16 : 10, 0.45);
+    await new Promise(r => setTimeout(r, (hasSuperScatter ? 950 : 720) * speed));
+  }
+
+  spawnLightningBolt(x1, y1, x2, y2, color = 0x56ecff, duration = 0.42) {
+    this.activeLightning.push({ x1, y1, x2, y2, color, life: 0, maxLife: duration });
+  }
+
+  spawnFloatingPopup(x, y, text, color = '#ffe875', fontSize = 34) {
+    const label = new PIXI.Text(text, new PIXI.TextStyle({
+      fontFamily: '"Cinzel", "Rubik", "Arial Black", serif',
+      fontSize,
+      fontWeight: '900',
+      fill: ['#ffffff', color],
+      stroke: '#240502',
+      strokeThickness: 7,
+      dropShadow: true,
+      dropShadowColor: '#000000',
+      dropShadowBlur: 8
+    }));
+    label.anchor.set(0.5);
+    label.x = x;
+    label.y = y;
+    this.fxLayer.addChild(label);
+    this.floatingPopups.push({ node: label, life: 0, maxLife: 0.95, vy: -58 });
+  }
+
+  _spawnBurst(x, y, colorHex, count = 14) {
+    const sparkTex = this.textures.SPARK;
+    if (!sparkTex) return;
+    for (let i = 0; i < count; i++) {
+      const sp = new PIXI.Sprite(sparkTex);
+      sp.anchor.set(0.5);
+      sp.x = x;
+      sp.y = y;
+      sp.tint = colorHex;
+      const sc = 0.25 + Math.random() * 0.45;
+      sp.scale.set(sc);
+      this.fxLayer.addChild(sp);
+
+      const angle = Math.random() * Math.PI * 2;
+      const spd = 95 + Math.random() * 240;
+      this.particles.push({
+        sprite: sp,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd - 60,
+        gravity: 340,
+        life: 0,
+        maxLife: 0.42 + Math.random() * 0.35,
+        baseScale: sc
+      });
+    }
+  }
+
+  triggerShake(magnitude = 8, duration = 0.24) {
+    this.shakeMag = Math.max(this.shakeMag, magnitude);
+    this.shakeTime = Math.max(this.shakeTime, duration);
+  }
+
+  startLoop() {
+    this.app.ticker.add(delta => {
+      const dt = Math.min(0.05, delta / 60);
+      this.elapsed += dt;
+
+      // Smooth Base Crimson <-> Free Spins Storm Violet crossfade
+      const targetMix = this.isFreeSpins ? 1 : 0;
+      this.bonusMix += (targetMix - this.bonusMix) * Math.min(1, dt * 4.5);
+      for (const col of this.bonusColsGfx) col.alpha = this.bonusMix;
+
+      if (this.stageShimmerFilter) {
+        this.stageShimmerFilter.uniforms.uTime = this.elapsed;
+        this.stageShimmerFilter.uniforms.uBonusMix = this.bonusMix;
+      }
+
+      // Subtle living pulse on Super Scatters & Multiplier Orbs
+      for (let c = 0; c < this.cols; c++) {
+        for (let r = 0; r < this.rows; r++) {
+          const node = this.cellNodes[c][r];
+          if (!node) continue;
+          if (node._superRing) {
+            const p = 0.96 + Math.sin(this.elapsed * 7 + c) * 0.08;
+            node._superRing.scale.set(p);
+            node._superRing.alpha = 0.55 + Math.sin(this.elapsed * 9 + r) * 0.35;
+          }
+        }
+      }
+
+      // Screen shake
+      if (this.shakeTime > 0) {
+        this.shakeTime = Math.max(0, this.shakeTime - dt);
+        const decay = this.shakeTime > 0 ? this.shakeMag * Math.min(1, this.shakeTime * 5) : 0;
+        this.root.x = (Math.random() - 0.5) * 2 * decay;
+        this.root.y = (Math.random() - 0.5) * 2 * decay;
+      } else {
+        this.root.x = 0;
+        this.root.y = 0;
+        this.shakeMag = 0;
+      }
+
+      // Render jagged Zeus lightning bolts
+      this.lightningGfx.clear();
+      for (let i = this.activeLightning.length - 1; i >= 0; i--) {
+        const b = this.activeLightning[i];
+        b.life += dt;
+        if (b.life >= b.maxLife) {
+          this.activeLightning.splice(i, 1);
+          continue;
+        }
+        const alpha = Math.max(0, 1 - b.life / b.maxLife);
+        const segs = 10;
+        const pts = [{ x: b.x1, y: b.y1 }];
+        for (let s = 1; s < segs; s++) {
+          const t = s / segs;
+          const jitter = (1 - Math.abs(t - 0.5) * 1.6) * 44;
+          pts.push({
+            x: b.x1 + (b.x2 - b.x1) * t + (Math.random() - 0.5) * jitter,
+            y: b.y1 + (b.y2 - b.y1) * t + (Math.random() - 0.5) * jitter
+          });
+        }
+        pts.push({ x: b.x2, y: b.y2 });
+
+        // Outer electric glow
+        this.lightningGfx.lineStyle(12, b.color, alpha * 0.42);
+        this.lightningGfx.moveTo(pts[0].x, pts[0].y);
+        for (let k = 1; k < pts.length; k++) this.lightningGfx.lineTo(pts[k].x, pts[k].y);
+
+        // White-hot plasma core
+        this.lightningGfx.lineStyle(4, 0xffffff, alpha);
+        this.lightningGfx.moveTo(pts[0].x, pts[0].y);
+        for (let k = 1; k < pts.length; k++) this.lightningGfx.lineTo(pts[k].x, pts[k].y);
+      }
+
+      // Update burst particles
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const p = this.particles[i];
+        p.life += dt;
+        if (p.life >= p.maxLife) {
+          p.sprite.destroy();
+          this.particles.splice(i, 1);
+          continue;
+        }
+        p.vy += p.gravity * dt;
+        p.sprite.x += p.vx * dt;
+        p.sprite.y += p.vy * dt;
+        const f = 1 - p.life / p.maxLife;
+        p.sprite.alpha = f;
+        p.sprite.scale.set(p.baseScale * f);
+      }
+
+      // Update floating EUR win popups
+      for (let i = this.floatingPopups.length - 1; i >= 0; i--) {
+        const fp = this.floatingPopups[i];
+        fp.life += dt;
+        if (fp.life >= fp.maxLife) {
+          fp.node.destroy();
+          this.floatingPopups.splice(i, 1);
+          continue;
+        }
+        fp.node.y += fp.vy * dt;
+        fp.vy *= 0.94;
+        const t = fp.life / fp.maxLife;
+        fp.node.alpha = t > 0.65 ? Math.max(0, 1 - (t - 0.65) / 0.35) : 1;
+      }
+    });
+  }
+}

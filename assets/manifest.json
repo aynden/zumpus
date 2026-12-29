@@ -1,0 +1,53 @@
+{
+  "name": "Gates of Olympus Super Scatter",
+  "gameId": "vs20olympgold",
+  "provider": "Pragmatic Play Tribute",
+  "languages": ["en", "sk"],
+  "currency": "EUR",
+  "backgrounds": {
+    "base": "assets/images/bg_olympus_base.jpg",
+    "bonus": "assets/images/bg_olympus_bonus.jpg"
+  },
+  "characters": {
+    "zeusIdle": "assets/images/zeus_idle.png",
+    "zeusCast": "assets/images/zeus_cast.png",
+    "logo": "assets/images/logo_olympus.png"
+  },
+  "symbols": {
+    "CROWN": "assets/images/symbols/sym_crown.png",
+    "HOURGLASS": "assets/images/symbols/sym_hourglass.png",
+    "RING": "assets/images/symbols/sym_ring.png",
+    "CHALICE": "assets/images/symbols/sym_chalice.png",
+    "GEM_RED": "assets/images/symbols/sym_gem_red.png",
+    "GEM_PURPLE": "assets/images/symbols/sym_gem_purple.png",
+    "GEM_YELLOW": "assets/images/symbols/sym_gem_yellow.png",
+    "GEM_GREEN": "assets/images/symbols/sym_gem_green.png",
+    "GEM_BLUE": "assets/images/symbols/sym_gem_blue.png",
+    "SCATTER": "assets/images/symbols/sym_scatter.png",
+    "SUPER_SCATTER": "assets/images/symbols/sym_super_scatter.png",
+    "ORB_GREEN": "assets/images/symbols/orb_green.png",
+    "ORB_BLUE": "assets/images/symbols/orb_blue.png",
+    "ORB_PURPLE": "assets/images/symbols/orb_purple.png",
+    "ORB_RED": "assets/images/symbols/orb_red.png"
+  },
+  "audio": {
+    "bgm_base": "assets/audio/bgm_olympus_base.mp3",
+    "bgm_bonus": "assets/audio/bgm_olympus_bonus.mp3",
+    "sfx_coins": "assets/audio/sfx_coins.ogg",
+    "sfx_coin_drop": "assets/audio/sfx_coin_drop.ogg",
+    "zeusVoices": [
+      "assets/audio/voice_welcome.mp3",
+      "assets/audio/voice_behold.mp3",
+      "assets/audio/voice_thunder.mp3",
+      "assets/audio/voice_power.mp3",
+      "assets/audio/voice_wrath.mp3",
+      "assets/audio/voice_unleash.mp3",
+      "assets/audio/voice_freespins.mp3",
+      "assets/audio/voice_super_scatter.mp3",
+      "assets/audio/voice_retrigger.mp3",
+      "assets/audio/voice_magnificent.mp3",
+      "assets/audio/voice_laugh.mp3",
+      "assets/audio/voice_maxwin.mp3"
+    ]
+  }
+}

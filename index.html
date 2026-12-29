@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e0614" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Gates of Olympus Super Scatter™ — Online Slot (EUR)</title>
+  <meta name="description" content="Play Gates of Olympus Super Scatter™ with 6×5 Pay Anywhere tumbling reels, 2×–500× winged multiplier orbs, instant Super Scatter prizes up to 50,000×, Free Spins & Super Free Spins in EUR." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%233c0918' stroke='%23f3b329' stroke-width='4'/%3E%3Cpath d='M36 8 L16 36 H30 L26 56 L48 28 H34 Z' fill='%2356ecff' stroke='%23ffe466' stroke-width='2'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Inter:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="game-stage" class="game-stage">
+    <!-- Mount Olympus Base (Sunlit Clouds) & Free Spins (Electric Storm) Backdrops -->
+    <div class="olympus-backdrop-base" aria-hidden="true"></div>
+    <div class="olympus-backdrop-bonus" aria-hidden="true"></div>
+    <div class="olympus-atmosphere-glow" aria-hidden="true"></div>
+    <div id="lightning-flash-overlay" class="lightning-flash-overlay" aria-hidden="true"></div>
+    <div id="celebration-dimmer" class="celebration-dimmer hidden" aria-hidden="true"></div>
+    <canvas id="three-vfx-canvas" class="three-vfx-canvas" aria-hidden="true"></canvas>
+
+    <!-- Top Utility Bar: Brand, EUR Quick Top-Ups, EN/SK Toggle, Zeus Voice, 3D FX & Test Drawer -->
+    <header class="top-utility-bar">
+      <div class="brand-badge">
+        <span id="lbl-provider-tag" class="provider-tag">PRAGMATIC PLAY TRIBUTE • PIXIJS + THREE.JS 3D</span>
+        <h1 id="lbl-game-title" class="game-title-sr">Gates of Olympus Super Scatter™</h1>
+      </div>
+
+      <div class="wallet-toolbar">
+        <div class="quick-topup-group" role="group" aria-label="Quick EUR chip top-ups">
+          <span id="lbl-chips" class="toolbar-label">CHIPS:</span>
+          <button id="btn-add-100" class="chip-btn" type="button">+€100</button>
+          <button id="btn-add-1000" class="chip-btn" type="button">+€1 000</button>
+          <button id="btn-add-10000" class="chip-btn" type="button">+€10K</button>
+          <button id="btn-open-wallet" class="chip-btn chip-btn-accent" type="button">🪙 Wallet / Reset</button>
+        </div>
+
+        <button id="btn-lang-toggle" class="chip-btn chip-btn-lang" type="button" title="Switch Language (English / Slovenčina)">
+          🌐 EN / SK
+        </button>
+
+        <button id="btn-toggle-voice" class="chip-btn" type="button">
+          ⚡ Zeus Voice: ON
+        </button>
+
+        <button id="btn-toggle-3d" class="chip-btn" type="button">
+          ✨ 3D FX: ON
+        </button>
+
+        <button id="btn-toggle-cheat" class="cheat-toggle-btn" type="button">
+          ⚡ Test / Force Feature
+        </button>
+      </div>
+    </header>
+
+    <!-- Collapsible Test / Force Feature Drawer -->
+    <aside id="cheat-drawer" class="cheat-drawer hidden" aria-label="Test and Force Feature Controls">
+      <div class="cheat-drawer-header">
+        <span id="lbl-cheat-header">⚡ Force Next Spin Outcome</span>
+        <button id="btn-close-cheat" class="icon-close-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <p id="lbl-cheat-hint" class="cheat-drawer-hint">Select a test scenario below, then press SPIN to trigger it immediately:</p>
+      <div class="cheat-grid">
+        <button class="cheat-btn" data-cheat="FREE_SPINS_4" type="button">⚡ 4× Zeus Scatters (15 Free Spins)</button>
+        <button class="cheat-btn" data-cheat="SUPER_SCATTER_1" type="button">🌩️ 1× Super Scatter + 3× Scatters (100× + FS)</button>
+        <button class="cheat-btn" data-cheat="SUPER_SCATTER_2" type="button">🌩️ 2× Super Scatters + 2× Scatters (500× + FS)</button>
+        <button class="cheat-btn" data-cheat="SUPER_SCATTER_3" type="button">💥 3× Super Scatters + 1× Scatter (5,000× + FS)</button>
+        <button class="cheat-btn cheat-btn-max" data-cheat="SUPER_SCATTER_4" type="button">👑 4× Super Scatters (50,000× MAX WIN!)</button>
+        <button class="cheat-btn" data-cheat="ZEUS_500X" type="button">🔥 Crown Hit + 100× & 500× Multiplier Orbs</button>
+        <button class="cheat-btn" data-cheat="MEGA_TUMBLE" type="button">💎 3-Stage Cascade + Stacked Orbs</button>
+        <button class="cheat-btn" data-cheat="RETRIGGER_BONUS" type="button">✨ +5 Free Spins Retrigger (During Bonus)</button>
+      </div>
+      <div id="active-cheat-status" class="active-cheat-status">Active Queue: None (Fair RNG)</div>
+    </aside>
+
+    <!-- Main 3-Column Mount Olympus Slot Arena (Matching Reference Screenshot) -->
+    <main class="slot-arena">
+      <!-- LEFT COLUMN: Buy Free Spins, Buy Super Free Spins, Ante Bet Scroll, Bonus Multiplier & Tumble History -->
+      <div class="left-side-column">
+        <!-- Base Game Feature Controls -->
+        <div id="left-base-controls" class="left-feature-stack">
+          <button id="btn-buy-fs" class="olympus-buy-btn olympus-buy-standard" type="button">
+            <span id="lbl-buy-fs-top" class="buy-kicker">BUY</span>
+            <span id="lbl-buy-fs-title" class="buy-title">FREE SPINS</span>
+            <span id="buy-fs-price" class="buy-price">€200.00</span>
+          </button>
+
+          <button id="btn-buy-super-fs" class="olympus-buy-btn olympus-buy-super" type="button">
+            <span id="lbl-buy-super-top" class="buy-kicker">BUY</span>
+            <span id="lbl-buy-super-title" class="buy-title">SUPER FREE SPINS</span>
+            <span id="buy-super-price" class="buy-price">€1,000.00</span>
+            <span id="lbl-buy-super-sub" class="buy-sub-pill">MIN 10× ORBS</span>
+          </button>
+
+          <!-- Parchment Ante Bet Plaque (+50% Stake — Double Chance to Win Feature) -->
+          <button id="btn-ante-toggle" class="ante-parchment-card" type="button" aria-pressed="false">
+            <span id="lbl-ante-bet" class="ante-bet-heading">BET</span>
+            <span id="ante-bet-amount" class="ante-bet-amount">€3.00</span>
+            <span id="lbl-ante-desc" class="ante-desc">DOUBLE CHANCE TO WIN FEATURE</span>
+            <span class="ante-switch-track">
+              <span class="ante-switch-knob">➜</span>
+              <span id="ante-switch-label" class="ante-switch-state">OFF</span>
+            </span>
+          </button>
+        </div>
+
+        <!-- Free Spins Active Medallions (Swaps in during Bonus) -->
+        <div id="left-bonus-controls" class="left-bonus-stack hidden">
+          <div id="bonus-mode-badge" class="bonus-mode-badge">⚡ FREE SPINS</div>
+
+          <div class="olympus-stat-plaque total-mult-plaque" id="total-mult-plaque">
+            <span id="lbl-total-mult-title" class="stat-plaque-label">TOTAL MULTIPLIER</span>
+            <span id="total-mult-value" class="stat-plaque-value">0×</span>
+          </div>
+
+          <div class="olympus-stat-plaque fs-left-plaque">
+            <span id="lbl-fs-left-title" class="stat-plaque-label">FREE SPINS LEFT</span>
+            <span id="fs-left-value" class="stat-plaque-value fs-left-num">15</span>
+          </div>
+        </div>
+
+        <!-- Dark Burgundy Gold-Framed Live Tumble History Box (Exact Match to Screenshot Bottom-Left) -->
+        <section class="tumble-history-box" aria-label="Tumble Win History">
+          <div id="lbl-tumble-header" class="tumble-history-title">TUMBLE WINS</div>
+          <div id="tumble-history-list" class="tumble-history-list">
+            <div id="tumble-history-empty" class="tumble-history-empty">Match 8+ anywhere</div>
+          </div>
+        </section>
+      </div>
+
+      <!-- CENTER COLUMN: Golden Banner + 6×5 PixiJS WebGL Cabinet -->
+      <div class="center-reel-column">
+        <div id="top-reel-banner" class="top-reel-banner">
+          <span id="top-banner-text" class="top-banner-text">WIN UP TO 50,000X BET</span>
+        </div>
+
+        <div class="canvas-stage-wrapper">
+          <canvas id="slot-canvas" width="1140" height="820"></canvas>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: Winged Gates of Olympus Super Scatter Logo + Floating Animated Zeus -->
+      <div class="right-zeus-column">
+        <div class="olympus-logo-wrap">
+          <img src="assets/images/logo_olympus.png" alt="Gates of Olympus Super Scatter" class="olympus-logo-img" />
+        </div>
+
+        <div id="zeus-stage" class="zeus-stage">
+          <div class="zeus-divine-aura" aria-hidden="true"></div>
+          <img id="zeus-idle-img" src="assets/images/zeus_idle.png" alt="Zeus" class="zeus-sprite zeus-idle-sprite" />
+          <img id="zeus-cast-img" src="assets/images/zeus_cast.png" alt="" class="zeus-sprite zeus-cast-sprite" aria-hidden="true" />
+          <div id="zeus-speech-pill" class="zeus-speech-pill hidden" aria-live="polite"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Authentic Pragmatic Play Bottom HUD Bar -->
+    <footer class="pragmatic-hud-bar">
+      <div class="hud-left">
+        <button id="btn-paytable" class="hud-icon-btn hud-info-btn" type="button" title="Paytable & Rules">i</button>
+        <button id="btn-audio-toggle" class="hud-icon-btn" type="button" title="Mute / Unmute Sound">🔊</button>
+        <button id="btn-music-toggle" class="hud-icon-btn" type="button" title="Toggle Music">🎵</button>
+
+        <div class="hud-metric-group">
+          <div class="hud-metric" id="credit-metric-box">
+            <span id="lbl-hud-credit" class="metric-label">CREDIT</span>
+            <span id="hud-credit-value" class="metric-value">€10,000.00</span>
+          </div>
+          <div class="hud-metric" id="bet-metric-box">
+            <span id="lbl-hud-bet" class="metric-label">BET</span>
+            <span id="hud-bet-value" class="metric-value">€2.00</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div id="hud-status-line" class="hud-status-line">HOLD SPACE FOR TURBO SPIN</div>
+
+        <div id="hud-win-box" class="hud-win-box hidden">
+          <span id="lbl-hud-win" class="win-box-label">WIN</span>
+          <span id="hud-win-amount" class="win-box-amount">€0.00</span>
+        </div>
+
+        <div id="hud-bonus-display" class="hud-bonus-display hidden">
+          <div class="hud-bonus-win-row">
+            <span id="lbl-hud-total-win" class="hud-bonus-win-label">TOTAL WIN</span>
+            <span id="hud-bonus-win-value" class="hud-bonus-win-value">€0.00</span>
+          </div>
+          <div class="hud-bonus-sub-row">
+            <span id="lbl-hud-fs-rem" class="hud-bonus-spins-label">FREE SPINS REMAINING</span>
+            <span id="hud-bonus-spins-value" class="hud-bonus-spins-value">15</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button id="btn-turbo" class="hud-pill-btn" type="button">⚡ TURBO</button>
+
+        <div class="spin-cluster">
+          <button id="btn-bet-minus" class="bet-adjust-btn" type="button" aria-label="Decrease bet">−</button>
+
+          <div class="spin-btn-wrap">
+            <span id="lbl-mobile-turbo" class="mobile-hold-turbo-hint">HOLD FOR TURBO</span>
+            <button id="btn-spin" class="pragmatic-spin-btn" type="button" aria-label="Spin reels">
+              <span class="spin-crown-badge" aria-hidden="true">👑</span>
+              <svg class="spin-arrows-svg" viewBox="0 0 100 100" aria-hidden="true">
+                <path d="M 50 11 A 39 39 0 0 1 87 38" fill="none" stroke="currentColor" stroke-width="7.5" stroke-linecap="round" />
+                <polygon points="92,44 77,37 88,26" fill="currentColor" />
+                <path d="M 50 89 A 39 39 0 0 1 13 62" fill="none" stroke="currentColor" stroke-width="7.5" stroke-linecap="round" />
+                <polygon points="8,56 23,63 12,74" fill="currentColor" />
+              </svg>
+              <span class="spin-center-icon" aria-hidden="true">⚡</span>
+            </button>
+          </div>
+
+          <button id="btn-bet-plus" class="bet-adjust-btn" type="button" aria-label="Increase bet">+</button>
+        </div>
+
+        <button id="btn-autoplay" class="hud-pill-btn autoplay-btn" type="button">AUTOPLAY</button>
+      </div>
+
+      <!-- Bet Configurator Popover -->
+      <div id="bet-popover" class="bet-popover hidden">
+        <div class="bet-popover-header">
+          <span id="lbl-bet-popover-title">BET MULTIPLIER: 20×</span>
+          <button id="btn-close-bet-popover" class="icon-close-btn" type="button" aria-label="Close">✕</button>
+        </div>
+        <div class="bet-control-row">
+          <span id="lbl-bet-coins" class="bet-row-label">BET (COINS)</span>
+          <div class="bet-stepper">
+            <button id="btn-cpl-minus" class="stepper-btn" type="button">−</button>
+            <span id="cpl-display" class="stepper-val">1</span>
+            <button id="btn-cpl-plus" class="stepper-btn" type="button">+</button>
+          </div>
+        </div>
+        <div class="bet-control-row">
+          <span id="lbl-coin-value" class="bet-row-label">COIN VALUE</span>
+          <div class="bet-stepper">
+            <button id="btn-cv-minus" class="stepper-btn" type="button">−</button>
+            <span id="cv-display" class="stepper-val">€0.10</span>
+            <button id="btn-cv-plus" class="stepper-btn" type="button">+</button>
+          </div>
+        </div>
+        <div class="bet-control-row bet-total-row">
+          <span id="lbl-total-bet-pop" class="bet-row-label">TOTAL BET</span>
+          <span id="total-bet-popover-display" class="total-bet-val">€2.00</span>
+        </div>
+        <button id="btn-max-bet" class="max-bet-btn" type="button">MAX BET (€240.00)</button>
+      </div>
+    </footer>
+
+    <!-- =====================================================================
+         NATIVE <dialog> MODALS (Modern Web Guidance compliant)
+         ===================================================================== -->
+
+    <!-- 1. Intro Splash Modal -->
+    <dialog id="intro-splash-dialog" class="olympus-dialog intro-dialog" aria-labelledby="intro-headline">
+      <div class="intro-splash-card">
+        <div class="intro-hero-row">
+          <img src="assets/images/symbols/sym_super_scatter.png" alt="" class="intro-side-emblem" />
+          <img src="assets/images/logo_olympus.png" alt="Gates of Olympus Super Scatter" class="intro-logo-img" />
+          <img src="assets/images/symbols/sym_scatter.png" alt="" class="intro-side-emblem" />
+        </div>
+        <h2 id="intro-headline" class="intro-headline">SUPER SCATTERS PAY UP TO 50,000× INSTANTLY</h2>
+        <div class="intro-meta-row">
+          <span id="lbl-intro-meta" class="volatility-pill">⚡ HIGH VOLATILITY 5/5 • 6×5 PAY ANYWHERE • 2×–500× ORBS • MAX 50,000×</span>
+        </div>
+        <button id="btn-intro-play" class="intro-play-btn" type="button" autofocus>
+          <span class="intro-spin-circle">▶</span>
+          <span id="lbl-intro-play">PLAY NOW</span>
+        </button>
+        <label class="intro-dont-show">
+          <input id="chk-dont-show-intro" type="checkbox" />
+          <span id="lbl-intro-dont-show">Don't show next time</span>
+        </label>
+        <p id="lbl-intro-footer" class="intro-license-note">GATES OF OLYMPUS SUPER SCATTER™ TRIBUTE • EUR VIRTUAL EDITION</p>
+      </div>
+    </dialog>
+
+    <!-- 2. Buy Free Spins (100×) / Buy Super Free Spins (500×) Confirmation Dialog -->
+    <dialog id="buy-bonus-dialog" class="olympus-dialog buy-dialog" closedby="any" aria-labelledby="buy-dialog-title">
+      <div class="olympus-marble-card buy-modal-card">
+        <div class="buy-modal-emblem" aria-hidden="true">⚡</div>
+        <h2 id="buy-dialog-title" class="marble-dialog-title">BUY FREE SPINS</h2>
+        <p id="buy-dialog-desc" class="marble-dialog-desc"></p>
+        <div id="buy-modal-cost" class="marble-dialog-cost">€200.00</div>
+        <div class="modal-actions-row">
+          <button id="btn-cancel-buy" class="olympus-btn olympus-btn-cancel" type="button" autofocus>✕ <span id="lbl-btn-cancel">CANCEL</span></button>
+          <button id="btn-confirm-buy" class="olympus-btn olympus-btn-confirm" type="button">✓ <span id="lbl-btn-confirm">BUY NOW</span></button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- 3. Free Spins Trigger & Super Scatter Instant Prize Splash -->
+    <dialog id="fs-trigger-dialog" class="olympus-dialog fs-trigger-dialog" aria-labelledby="fs-trigger-badge">
+      <div class="olympus-marble-card fs-trigger-card">
+        <div id="fs-trigger-badge" class="fs-trigger-badge">CONGRATULATIONS!</div>
+        <div id="fs-trigger-instant-wrap" class="fs-instant-prize-box hidden">
+          <span id="lbl-fs-instant" class="fs-instant-label">SUPER SCATTER INSTANT PRIZE</span>
+          <span id="fs-instant-amount" class="fs-instant-amount">€200.00</span>
+          <span id="fs-instant-mult" class="fs-instant-mult">100× BET!</span>
+        </div>
+        <div id="lbl-fs-won" class="fs-won-kicker">YOU WON</div>
+        <div id="fs-trigger-count" class="fs-big-number">15</div>
+        <div id="fs-trigger-mode-word" class="fs-mode-word">FREE SPINS</div>
+        <p id="fs-trigger-sub" class="fs-trigger-sub"></p>
+        <button id="btn-start-freespins" class="olympus-btn olympus-btn-gold" type="button" autofocus>ENTER OLYMPUS ⚡</button>
+      </div>
+    </dialog>
+
+    <!-- 4. Frameless 3D Win Celebration / Max Win / Bonus Summary -->
+    <div id="celebration-modal" class="overlay-modal celebration-modal-overlay hidden" aria-live="assertive">
+      <div class="celebration-card-frameless">
+        <div id="celebration-tier-badge" class="celebration-tier-badge">BIG WIN!</div>
+        <div id="celebration-amount" class="celebration-amount">€0.00</div>
+        <div id="celebration-subtext" class="celebration-subtext"></div>
+        <button id="btn-dismiss-celebration" class="olympus-btn olympus-btn-gold celebration-collect-btn" type="button">COLLECT 💰</button>
+        <div id="lbl-press-key" class="celebration-key-hint">PRESS SPACE / ENTER OR CLICK ANYWHERE</div>
+      </div>
+    </div>
+
+    <!-- 5. EUR Wallet Manager Dialog -->
+    <dialog id="wallet-dialog" class="olympus-dialog" closedby="any" aria-labelledby="lbl-wallet-title">
+      <div class="modal-card wallet-modal-card">
+        <div class="modal-top-bar">
+          <h2 id="lbl-wallet-title">🪙 EUR Chip Wallet & Balance</h2>
+          <button id="btn-close-wallet" class="icon-close-btn" type="button" aria-label="Close">✕</button>
+        </div>
+        <p id="lbl-wallet-desc" class="wallet-desc"></p>
+        <div class="current-balance-banner">
+          <span id="lbl-wallet-current">CURRENT BALANCE:</span>
+          <strong id="wallet-current-balance">€10,000.00</strong>
+        </div>
+
+        <div class="wallet-presets-grid">
+          <button class="wallet-preset-btn" data-add="100" type="button">+€100</button>
+          <button class="wallet-preset-btn" data-add="500" type="button">+€500</button>
+          <button class="wallet-preset-btn" data-add="1000" type="button">+€1,000</button>
+          <button class="wallet-preset-btn" data-add="5000" type="button">+€5,000</button>
+          <button class="wallet-preset-btn" data-add="25000" type="button">+€25,000</button>
+          <button id="btn-reset-balance" class="wallet-preset-btn wallet-reset-btn" type="button">↺ Reset to €10,000</button>
+        </div>
+
+        <form id="custom-balance-form" class="custom-balance-form">
+          <label id="lbl-wallet-custom" for="custom-balance-input">Set exact balance (€):</label>
+          <div class="custom-input-row">
+            <input id="custom-balance-input" type="number" min="1" max="10000000" step="1" value="10000" />
+            <button id="btn-wallet-set" class="olympus-btn olympus-btn-gold" type="submit">Set Balance</button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+
+    <!-- 6. Dynamic Paytable & Official Rules Dialog -->
+    <dialog id="paytable-dialog" class="olympus-dialog" closedby="any" aria-labelledby="lbl-paytable-title">
+      <div class="modal-card paytable-modal-card">
+        <div class="modal-top-bar">
+          <h2 id="lbl-paytable-title">GATES OF OLYMPUS SUPER SCATTER™ — PAYTABLE & RULES</h2>
+          <button id="btn-close-paytable" class="icon-close-btn" type="button" aria-label="Close">✕</button>
+        </div>
+        <p class="paytable-note">
+          <span id="lbl-paytable-note">All symbol payouts below are calculated for your current base bet</span>
+          (<strong id="paytable-current-bet">€2.00</strong>):
+        </p>
+        <div id="paytable-symbols-grid" class="paytable-symbols-grid"></div>
+
+        <div class="paytable-rules-section">
+          <h3 id="lbl-paytable-rules-heading">GAME RULES & FEATURES</h3>
+          <ul id="paytable-rules-list"></ul>
+        </div>
+      </div>
+    </dialog>
+  </div>
+
+  <script src="js/vendor/gsap.min.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
