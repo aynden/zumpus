@@ -43,7 +43,7 @@ class OlympusApp {
     this.betLadder = this._buildBetLadder();
     this.isSpinning = false;
     this.isBonusSequenceActive = false;
-    this.turboEnabled = false;
+    this.spinSpeed = this._loadSpinSpeed(); // 'normal' | 'quick' | 'turbo'
     this.holdTurboActive = false;
     this.autoplayActive = false;
     this._autoplayTimer = null;
@@ -446,7 +446,7 @@ class OlympusApp {
     this.dom.lblHudWin.textContent = t('winLabel');
     this.dom.lblHudTotalWin.textContent = t('totalWinLabel');
     this.dom.lblHudFsRem.textContent = t('freeSpinsHudLabel');
-    this.dom.btnTurbo.textContent = t('turboBtn');
+    this._syncSpeedButton();
     this.dom.btnAutoplay.textContent = this.autoplayActive ? t('autoplayStopBtn') : t('autoplayBtn');
     this.dom.lblMobileTurbo.textContent = t('mobileHoldTurbo');
 
@@ -701,13 +701,21 @@ class OlympusApp {
       this.renderPaytable();
     });
 
-    // Turbo & Autoplay
+    // 3-Level Spin Speed Selector (Normal -> Quick -> Turbo) & Autoplay
     this.dom.btnTurbo?.addEventListener('click', () => {
       this._ensureAudioStarted();
       this.audio.playButtonClick();
-      this.turboEnabled = !this.turboEnabled;
-      this.dom.btnTurbo.classList.toggle('active', this.turboEnabled);
-      this.setStatusText(this.turboEnabled ? this.i18n.t('statusTurboOn') : this.i18n.t('statusTurboOff'));
+      const order = ['normal', 'quick', 'turbo'];
+      const nextIdx = (order.indexOf(this.spinSpeed) + 1) % order.length;
+      this.spinSpeed = order[nextIdx];
+      this._saveSpinSpeed();
+      this._syncSpeedButton();
+      const statusKey = this.spinSpeed === 'turbo'
+        ? 'statusSpeedTurbo'
+        : this.spinSpeed === 'quick'
+          ? 'statusSpeedQuick'
+          : 'statusSpeedNormal';
+      this.setStatusText(this.i18n.t(statusKey));
     });
 
     this.dom.btnAutoplay?.addEventListener('click', () => {
@@ -1031,8 +1039,41 @@ class OlympusApp {
   // Core Spin, Tumble & Bonus Orchestration
   // ===========================================================================
 
+  _loadSpinSpeed() {
+    try {
+      const saved = localStorage.getItem('zumpus_spin_speed');
+      if (saved === 'normal' || saved === 'quick' || saved === 'turbo') return saved;
+    } catch (_) {}
+    return 'normal';
+  }
+
+  _saveSpinSpeed() {
+    try {
+      localStorage.setItem('zumpus_spin_speed', this.spinSpeed);
+    } catch (_) {}
+  }
+
+  _syncSpeedButton() {
+    if (!this.dom?.btnTurbo) return;
+    const t = this.i18n.t.bind(this.i18n);
+    const labelKey = this.spinSpeed === 'turbo'
+      ? 'speedTurboBtn'
+      : this.spinSpeed === 'quick'
+        ? 'speedQuickBtn'
+        : 'speedNormalBtn';
+    this.dom.btnTurbo.textContent = t(labelKey);
+    this.dom.btnTurbo.classList.toggle('active', this.spinSpeed === 'turbo');
+    this.dom.btnTurbo.classList.toggle('speed-quick', this.spinSpeed === 'quick');
+  }
+
   isTurboNow() {
-    return this.turboEnabled || this.holdTurboActive;
+    return this.spinSpeed === 'turbo' || this.holdTurboActive;
+  }
+
+  getSpeedFactor() {
+    if (this.holdTurboActive || this.spinSpeed === 'turbo') return 0.50;
+    if (this.spinSpeed === 'quick') return 0.95;
+    return 1.52; // Relaxed authentic Pragmatic Play Normal spin pace
   }
 
   async spin({ skipStakeDeduction = false } = {}) {
@@ -1075,16 +1116,29 @@ class OlympusApp {
       this.setActiveCheat(null);
     }
 
-    const turbo = this.isTurboNow();
+    const speedFactor = this.getSpeedFactor();
+    const turbo = speedFactor <= 0.55;
 
-    // 1. Drop initial 6×5 grid
-    await this.renderer.animateSpinDrop(result.initialGrid, { turbo });
+    // Zeus raises his hand & shouts ("Ascend!", "Olympus!", "Mighty power!", "Legacy!") ONLY when brand-new orbs drop!
+    const handleNewOrbs = orbs => {
+      if (!orbs || orbs.length === 0) return;
+      const maxOrb = Math.max(...orbs.map(o => o.value));
+      this.triggerZeusCast(1350, true);
+      this.audio.playZeusMultiplierVoice(maxOrb);
+    };
 
-    // 2. Play out every cascading Tumble step
+    // 1. Drop initial 6×5 grid (Zeus fires up any newly landed orbs immediately!)
+    await this.renderer.animateSpinDrop(result.initialGrid, {
+      speedFactor,
+      turbo
+    });
+
+    // 2. Play out every cascading Tumble step (existing orbs are NEVER re-zapped!)
     let runningRawWin = 0;
     for (const step of result.tumbles) {
       runningRawWin = step.cumulativeRawWin;
       await this.renderer.animateTumbleStep(step, {
+        speedFactor,
         turbo,
         onClusterWin: cluster => this._appendTumbleHistory(cluster)
       });
@@ -1099,17 +1153,15 @@ class OlympusApp {
       }
     }
 
-    // 3. Winged Multiplier Orb Zeus Strike & Multiplication!
+    // 3. Collect Multiplier Orb values into Total Multiplier / Win Banner (no redundant Zeus re-zap!)
     if (result.rawTumbleWin > 0 && result.finalOrbs.length > 0) {
-      const maxOrb = Math.max(...result.finalOrbs.map(o => o.value));
-      this.triggerZeusCast(1400, true);
-      this.audio.playZeusMultiplierVoice(maxOrb);
-
       let displayMult = this.engine.inFreeSpins ? result.totalBonusMultBefore : 0;
 
       await this.renderer.animateMultiplierCollection(result.finalOrbs, {
         isFreeSpins: this.engine.inFreeSpins,
+        speedFactor,
         turbo,
+        onZeusFire: handleNewOrbs,
         onOrbCollected: val => {
           displayMult += val;
           if (this.engine.inFreeSpins) {
@@ -1204,11 +1256,12 @@ class OlympusApp {
 
     // Schedule next Autoplay spin in Base Game
     if (!this.engine.inFreeSpins && this.autoplayActive) {
+      const pauseMs = Math.round(580 * this.getSpeedFactor());
       this._autoplayTimer = setTimeout(() => {
         if (this.autoplayActive && !this.isSpinning && !this.isBonusSequenceActive) {
           this.spin();
         }
-      }, turbo ? 260 : 620);
+      }, pauseMs);
     }
   }
 
@@ -1257,7 +1310,7 @@ class OlympusApp {
       this.updateHUD();
 
       await this.spin({ skipStakeDeduction: true });
-      await new Promise(r => setTimeout(r, this.isTurboNow() ? 280 : 620));
+      await new Promise(r => setTimeout(r, Math.round(580 * this.getSpeedFactor())));
     }
 
     // 4. End Bonus, Credit Total Win & Show Grand Bonus Summary Celebration

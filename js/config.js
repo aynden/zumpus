@@ -76,33 +76,33 @@ export const ORB_WEIGHTS_BASE = [
 ];
 
 export const ORB_WEIGHTS_BONUS = [
-  { v: 2,   w: 2250 },
-  { v: 3,   w: 1850 },
-  { v: 4,   w: 1450 },
-  { v: 5,   w: 1180 },
-  { v: 6,   w: 940 },
-  { v: 8,   w: 750 },
-  { v: 10,  w: 610 },
-  { v: 12,  w: 430 },
-  { v: 15,  w: 335 },
-  { v: 20,  w: 245 },
-  { v: 25,  w: 185 },
-  { v: 50,  w: 104 },
-  { v: 100, w: 48 },
-  { v: 250, w: 14 },
-  { v: 500, w: 6 }
+  { v: 2,   w: 3000 },
+  { v: 3,   w: 2200 },
+  { v: 4,   w: 1550 },
+  { v: 5,   w: 1150 },
+  { v: 6,   w: 780 },
+  { v: 8,   w: 580 },
+  { v: 10,  w: 440 },
+  { v: 12,  w: 260 },
+  { v: 15,  w: 190 },
+  { v: 20,  w: 130 },
+  { v: 25,  w: 92 },
+  { v: 50,  w: 42 },
+  { v: 100, w: 18 },
+  { v: 250, w: 4 },
+  { v: 500, w: 1 }
 ];
 
 export const ORB_WEIGHTS_SUPER_BONUS = [
-  { v: 10,  w: 1800 },
-  { v: 12,  w: 1600 },
-  { v: 15,  w: 1550 },
-  { v: 20,  w: 1350 },
-  { v: 25,  w: 1180 },
-  { v: 50,  w: 880 },
-  { v: 100, w: 490 },
-  { v: 250, w: 180 },
-  { v: 500, w: 78 }
+  { v: 10,  w: 3200 },
+  { v: 12,  w: 2200 },
+  { v: 15,  w: 1700 },
+  { v: 20,  w: 1200 },
+  { v: 25,  w: 880 },
+  { v: 50,  w: 440 },
+  { v: 100, w: 175 },
+  { v: 250, w: 44 },
+  { v: 500, w: 16 }
 ];
 
 /**
@@ -116,7 +116,7 @@ export const SYMBOLS = {
     image: 'assets/images/symbols/sym_crown.png',
     color: '#ffd740',
     baseWeight: 4.5,
-    bonusWeight: 5.2,
+    bonusWeight: 7.4,
     payouts: { t8: 10, t10: 25, t12: 50 }
   },
   HOURGLASS: {
@@ -125,7 +125,7 @@ export const SYMBOLS = {
     image: 'assets/images/symbols/sym_hourglass.png',
     color: '#34d399',
     baseWeight: 6.8,
-    bonusWeight: 7.4,
+    bonusWeight: 9.2,
     payouts: { t8: 2.5, t10: 10, t12: 25 }
   },
   RING: {
@@ -134,7 +134,7 @@ export const SYMBOLS = {
     image: 'assets/images/symbols/sym_ring.png',
     color: '#c084fc',
     baseWeight: 8.4,
-    bonusWeight: 8.8,
+    bonusWeight: 10.6,
     payouts: { t8: 2, t10: 5, t12: 15 }
   },
   CHALICE: {
@@ -143,7 +143,7 @@ export const SYMBOLS = {
     image: 'assets/images/symbols/sym_chalice.png',
     color: '#60a5fa',
     baseWeight: 9.8,
-    bonusWeight: 10.0,
+    bonusWeight: 11.4,
     payouts: { t8: 1.5, t10: 2, t12: 12 }
   },
   GEM_RED: {
@@ -152,7 +152,7 @@ export const SYMBOLS = {
     image: 'assets/images/symbols/sym_gem_red.png',
     color: '#ff4d4f',
     baseWeight: 12.6,
-    bonusWeight: 12.4,
+    bonusWeight: 12.8,
     payouts: { t8: 1, t10: 1.5, t12: 10 }
   },
   GEM_PURPLE: {
@@ -161,7 +161,7 @@ export const SYMBOLS = {
     image: 'assets/images/symbols/sym_gem_purple.png',
     color: '#c026d3',
     baseWeight: 14.2,
-    bonusWeight: 13.8,
+    bonusWeight: 14.0,
     payouts: { t8: 0.8, t10: 1.2, t12: 8 }
   },
   GEM_YELLOW: {
@@ -170,7 +170,7 @@ export const SYMBOLS = {
     image: 'assets/images/symbols/sym_gem_yellow.png',
     color: '#facc15',
     baseWeight: 15.8,
-    bonusWeight: 15.4,
+    bonusWeight: 15.2,
     payouts: { t8: 0.5, t10: 1, t12: 5 }
   },
   GEM_GREEN: {
@@ -179,7 +179,7 @@ export const SYMBOLS = {
     image: 'assets/images/symbols/sym_gem_green.png',
     color: '#22c55e',
     baseWeight: 17.5,
-    bonusWeight: 17.2,
+    bonusWeight: 16.5,
     payouts: { t8: 0.4, t10: 0.9, t12: 4 }
   },
   GEM_BLUE: {
@@ -188,7 +188,7 @@ export const SYMBOLS = {
     image: 'assets/images/symbols/sym_gem_blue.png',
     color: '#38bdf8',
     baseWeight: 19.2,
-    bonusWeight: 19.0,
+    bonusWeight: 17.8,
     payouts: { t8: 0.25, t10: 0.75, t12: 2 }
   },
   SCATTER: {

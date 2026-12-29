@@ -420,10 +420,12 @@ export class OlympusRenderer {
   }
 
   /**
-   * Animates clearing the previous grid and dropping the new 6×5 grid column by column
+   * Animates clearing the previous grid and dropping the new 6×5 grid column by column.
+   * Fires Zeus's dramatic plasma lightning throw ONLY on newly landed Multiplier Orbs (matching the real game!).
    */
-  async animateSpinDrop(initialGrid, { turbo = false } = {}) {
-    const speed = turbo ? 0.52 : 1.0;
+  async animateSpinDrop(initialGrid, { speedFactor = 1.5, turbo = false, onNewOrbs = null } = {}) {
+    const speed = speedFactor ?? (turbo ? 0.50 : 1.5);
+    const isFast = speed <= 0.6;
 
     // 1. Drop old symbols swiftly out through bottom
     const exitPromises = [];
@@ -435,8 +437,8 @@ export class OlympusRenderer {
           new Promise(resolve => {
             window.gsap.to(oldNode, {
               y: oldNode.y + this.gridH + 140,
-              duration: 0.19 * speed,
-              delay: c * 0.022 * speed,
+              duration: 0.21 * speed,
+              delay: c * 0.026 * speed,
               ease: 'power2.in',
               onComplete: () => {
                 oldNode.destroy({ children: true });
@@ -453,24 +455,37 @@ export class OlympusRenderer {
     this.grid = initialGrid;
     this.cellNodes = Array.from({ length: this.cols }, () => new Array(this.rows).fill(null));
 
+    // Pre-scan if initial drop has any Multiplier Orbs so Zeus begins charging his bolt as reels fall!
+    const initialOrbs = [];
+    for (let c = 0; c < this.cols; c++) {
+      for (let r = 0; r < this.rows; r++) {
+        const cell = initialGrid[c][r];
+        if (cell?.id === 'MULTIPLIER') {
+          initialOrbs.push({ col: c, row: r, value: cell.orbValue, uid: cell.uid, tier: cell.orbTier });
+        }
+      }
+    }
+
     // 2. Cascade new 6 columns in from above with smooth weighty marble settle & Scatter Anticipation
     let scattersSeen = 0;
     let riserStarted = false;
+    let zeusNotified = false;
 
     for (let c = 0; c < this.cols; c++) {
-      const anticipateThisCol = scattersSeen >= 3 && !turbo;
+      const anticipateThisCol = scattersSeen >= 3 && !isFast;
       if (anticipateThisCol) {
         if (!riserStarted) {
           riserStarted = true;
           this.audio?.startAnticipationRiser();
         }
-        window.gsap.to(this.anticipationBeams[c], { alpha: 1, duration: 0.16 });
+        window.gsap.to(this.anticipationBeams[c], { alpha: 1, duration: 0.18 });
       }
 
       const colPromises = [];
       let colHasScatter = false;
       let colHasSuper = false;
       let colMaxOrb = 0;
+      const colNewOrbs = [];
 
       for (let r = this.rows - 1; r >= 0; r--) {
         const cell = initialGrid[c][r];
@@ -484,25 +499,34 @@ export class OlympusRenderer {
 
         if (cell.id === 'SCATTER') colHasScatter = true;
         if (cell.id === 'SUPER_SCATTER') colHasSuper = true;
-        if (cell.id === 'MULTIPLIER' && cell.orbValue > colMaxOrb) colMaxOrb = cell.orbValue;
+        if (cell.id === 'MULTIPLIER') {
+          if (cell.orbValue > colMaxOrb) colMaxOrb = cell.orbValue;
+          colNewOrbs.push({ col: c, row: r, value: cell.orbValue, uid: cell.uid, tier: cell.orbTier });
+        }
 
-        const fallDur = (anticipateThisCol ? 0.36 : 0.22) * speed;
-        const rowDelay = (this.rows - 1 - r) * 0.018 * speed;
+        const fallDur = (anticipateThisCol ? 0.42 : 0.25) * speed;
+        const rowDelay = (this.rows - 1 - r) * 0.022 * speed;
 
         colPromises.push(
           new Promise(resolve => {
             const tl = window.gsap.timeline({ delay: rowDelay, onComplete: resolve });
-            tl.to(node, { y: targetY + 6, duration: fallDur, ease: 'power3.in' })
-              .to(node, { y: targetY, duration: 0.075 * speed, ease: 'sine.out' });
+            tl.to(node, { y: targetY + 7, duration: fallDur, ease: 'power3.in' })
+              .to(node, { y: targetY, duration: 0.085 * speed, ease: 'sine.out' });
           })
         );
       }
 
+      // Authentic Zeus throw: as soon as the first column with an orb drops, Zeus charges & throws his lightning bolt!
+      if (colNewOrbs.length > 0 && !zeusNotified) {
+        zeusNotified = true;
+        if (onNewOrbs) onNewOrbs(initialOrbs);
+      }
+
       if (anticipateThisCol) {
         await Promise.all(colPromises);
-        window.gsap.to(this.anticipationBeams[c], { alpha: 0, duration: 0.22 });
+        window.gsap.to(this.anticipationBeams[c], { alpha: 0, duration: 0.24 });
       } else {
-        await new Promise(r => setTimeout(r, (turbo ? 42 : 76)));
+        await new Promise(r => setTimeout(r, Math.round(92 * speed)));
       }
 
       if (colHasScatter || colHasSuper) scattersSeen++;
@@ -538,16 +562,105 @@ export class OlympusRenderer {
       this.audio?.stopAnticipationRiser();
     }
     this.anticipationBeams.forEach(b => (b.alpha = 0));
+
+    // Fire Zeus's plasma lightning throw onto any newly landed Multiplier Orbs right as the drop settles!
+    // (Zeus fires ALL orbs together at the end of the tumble sequence, like the original.)
+  }
+
+  /**
+   * Dramatic Zeus Plasma Lightning Throw animation (modeled on real Gates of Olympus):
+   * Fires a blazing cyan/gold plasma meteor + twin jagged lightning bolts from Zeus's raised hand
+   * straight into each NEWLY landed Multiplier Orb, erupting with an expanding shockwave ring!
+   */
+  async fireZeusOrbThrow(newOrbs, { speedFactor = 1.5 } = {}) {
+    if (!newOrbs || newOrbs.length === 0) return;
+    const speed = Math.min(1.35, Math.max(0.48, speedFactor));
+    const zeusOriginX = this.width + 72;
+    const zeusOriginY = this.height * 0.35;
+
+    for (let i = 0; i < newOrbs.length; i++) {
+      const orb = newOrbs[i];
+      const tx = this.cellCenterX(orb.col);
+      const ty = this.cellCenterY(orb.row);
+      const colorHex = orb.value >= 50 ? 0xffd740 : 0x56ecff;
+
+      // 1. Twin jagged crackling plasma lightning arcs from Zeus's raised hand
+      this.spawnLightningBolt(zeusOriginX, zeusOriginY, tx, ty, colorHex, 0.44 * speed);
+      this.spawnLightningBolt(zeusOriginX, zeusOriginY + 12, tx, ty, 0xffffff, 0.28 * speed);
+
+      // 2. Blazing energy meteor comet arcing from Zeus's hand directly onto the orb
+      const comet = new PIXI.Graphics();
+      comet.beginFill(0xffffff, 0.95);
+      comet.drawCircle(0, 0, 14);
+      comet.endFill();
+      comet.beginFill(colorHex, 0.55);
+      comet.drawCircle(0, 0, 28);
+      comet.endFill();
+      comet.x = zeusOriginX - 24;
+      comet.y = zeusOriginY;
+      this.fxLayer.addChild(comet);
+
+      await new Promise(resolve => {
+        window.gsap.to(comet, {
+          x: tx,
+          y: ty,
+          duration: 0.20 * speed,
+          ease: 'power2.in',
+          onComplete: () => {
+            comet.destroy();
+            resolve();
+          }
+        });
+      });
+
+      // 3. Impact explosion: expanding plasma shockwave ring + orb ignition pop + 3D thunder shockwave
+      const ring = new PIXI.Graphics();
+      ring.lineStyle(5, colorHex, 0.95);
+      ring.drawCircle(0, 0, 18);
+      ring.x = tx;
+      ring.y = ty;
+      this.fxLayer.addChild(ring);
+      window.gsap.to(ring.scale, { x: 4.8, y: 4.8, duration: 0.36 * speed, ease: 'power2.out' });
+      window.gsap.to(ring, { alpha: 0, duration: 0.36 * speed, ease: 'power2.out', onComplete: () => ring.destroy() });
+
+      this._spawnBurst(tx, ty, orb.tier?.color || colorHex, 24);
+      this.triggerShake(orb.value >= 50 ? 11 : 6, 0.22);
+      this.audio?.playZeusLightning(orb.value);
+
+      if (this.vfx3d) {
+        const norm = this._toScreenNorm(tx, ty);
+        this.vfx3d.spawnShockwave(norm.nx, norm.ny, orb.tier?.color || 0x56e4ff, orb.value >= 50 ? 3.8 : 2.6);
+        if (orb.value >= 25) {
+          this.vfx3d.burstBolts(norm.nx, norm.ny, 6, 1.05);
+        }
+      }
+
+      const node = this.cellNodes[orb.col]?.[orb.row];
+      if (node) {
+        window.gsap.fromTo(
+          node.scale,
+          { x: 1.42, y: 1.42 },
+          { x: 1, y: 1, duration: 0.34 * speed, ease: 'elastic.out(1, 0.5)' }
+        );
+      }
+
+      if (i < newOrbs.length - 1) {
+        await new Promise(r => setTimeout(r, 120 * speed));
+      }
+    }
+
+    await new Promise(r => setTimeout(r, 140 * speed));
   }
 
   /**
    * Animates a single Tumble step:
    *  1. Highlight winning 8+ clusters + floating EUR popups + live Tumble History callback
    *  2. Shatter winning symbols into sparkling colored shards
-   *  3. Gravity-drop surviving symbols & orbs + cascade fresh symbols from top
+   *  3. Gravity-drop surviving symbols & orbs (WITHOUT re-zapping existing orbs!)
+   *  4. Cascade fresh symbols from top & fire Zeus's throw ONLY on brand-new Multiplier Orbs!
    */
-  async animateTumbleStep(step, { turbo = false, onClusterWin = null } = {}) {
-    const speed = turbo ? 0.55 : 1.0;
+  async animateTumbleStep(step, { speedFactor = 1.5, turbo = false, onClusterWin = null, onNewOrbs = null } = {}) {
+    const speed = speedFactor ?? (turbo ? 0.55 : 1.5);
 
     // 1. Pulse winning clusters & show per-cluster EUR popup
     this.audio?.playTumbleWin(step.stepIndex);
@@ -556,7 +669,6 @@ export class OlympusRenderer {
     for (const cluster of step.clusters) {
       if (onClusterWin) onClusterWin(cluster);
 
-      // Compute centroid of cluster for floating payout callout
       let sumX = 0;
       let sumY = 0;
       for (const pos of cluster.positions) {
@@ -567,7 +679,7 @@ export class OlympusRenderer {
           window.gsap.to(node.scale, {
             x: 1.15,
             y: 1.15,
-            duration: 0.18 * speed,
+            duration: 0.19 * speed,
             yoyo: true,
             repeat: 1,
             ease: 'sine.inOut'
@@ -620,12 +732,12 @@ export class OlympusRenderer {
     // 3. Reconstruct cellNodes via gravity moves + top spawns
     const nextNodes = Array.from({ length: this.cols }, () => new Array(this.rows).fill(null));
     const dropPromises = [];
-    let newOrbMax = 0;
+    const newlySpawnedOrbs = [];
 
     for (const colDrop of step.columnDrops) {
       const c = colDrop.col;
 
-      // Move surviving nodes smoothly downward
+      // Move surviving nodes smoothly downward (existing orbs keep their node & are NOT re-zapped!)
       for (const mv of colDrop.moves) {
         const survivingNode = this.cellNodes[c][mv.fromRow];
         if (!survivingNode) continue;
@@ -634,11 +746,15 @@ export class OlympusRenderer {
         if (mv.fromRow !== mv.toRow) {
           dropPromises.push(
             new Promise(resolve => {
-              window.gsap.to(survivingNode, {
+              const tl = window.gsap.timeline({ onComplete: resolve });
+              tl.to(survivingNode, {
+                y: targetY + 5,
+                duration: (0.20 + (mv.toRow - mv.fromRow) * 0.035) * speed,
+                ease: 'power3.in'
+              }).to(survivingNode, {
                 y: targetY,
-                duration: (0.24 + (mv.toRow - mv.fromRow) * 0.04) * speed,
-                ease: 'bounce.out',
-                onComplete: resolve
+                duration: 0.075 * speed,
+                ease: 'sine.out'
               });
             })
           );
@@ -654,18 +770,27 @@ export class OlympusRenderer {
         this.reelsLayer.addChild(node);
         nextNodes[c][sp.toRow] = node;
 
-        if (sp.cell.id === 'MULTIPLIER' && sp.cell.orbValue > newOrbMax) {
-          newOrbMax = sp.cell.orbValue;
+        if (sp.cell.id === 'MULTIPLIER') {
+          newlySpawnedOrbs.push({
+            col: c,
+            row: sp.toRow,
+            value: sp.cell.orbValue,
+            uid: sp.cell.uid,
+            tier: sp.cell.orbTier
+          });
         }
 
         dropPromises.push(
           new Promise(resolve => {
-            window.gsap.to(node, {
+            const tl = window.gsap.timeline({ delay: c * 0.022 * speed, onComplete: resolve });
+            tl.to(node, {
+              y: targetY + 6,
+              duration: (0.26 + sp.spawnOrder * 0.04) * speed,
+              ease: 'power3.in'
+            }).to(node, {
               y: targetY,
-              duration: (0.30 + sp.spawnOrder * 0.045) * speed,
-              delay: c * 0.02 * speed,
-              ease: 'back.out(0.8)',
-              onComplete: resolve
+              duration: 0.08 * speed,
+              ease: 'sine.out'
             });
           })
         );
@@ -676,53 +801,40 @@ export class OlympusRenderer {
     this.grid = step.gridAfter;
 
     await Promise.all(dropPromises);
-    this.audio?.playTumbleRefill(newOrbMax);
+    // Marble refill thud (without duplicating lightning SFX here)
+    this.audio?.playTumbleRefill(0);
+
+    // Fire Zeus's lightning throw ONLY on brand-new orbs that just dropped in this tumble!
+    // (Zeus fires ALL orbs - new and existing - at the end of the tumble sequence.)
   }
 
   /**
-   * Zeus Lightning Strike & Winged Multiplier Orb Collection Choreography!
-   * Fires jagged electric bolts from Zeus (right side) into every orb on the grid,
-   * then launches luminous multiplier projectiles toward the top win banner (or Total Multiplier plaque).
+   * Winged Multiplier Orb Value Collection at the end of a winning tumble sequence:
+   * Orbs were ALREADY fired up by Zeus when they landed — so here they pulse cleanly and launch
+   * their glowing multiplier values into the top win banner (or left Ionic Total Multiplier plaque)
+   * WITHOUT re-zapping existing orbs again!
    */
-  async animateMultiplierCollection(finalOrbs, { isFreeSpins = false, turbo = false, onOrbCollected = null } = {}) {
+  async animateMultiplierCollection(finalOrbs, { isFreeSpins = false, speedFactor = 1.5, turbo = false, onOrbCollected = null, onZeusFire = null } = {}) {
     if (!finalOrbs || finalOrbs.length === 0) return;
-    const speed = turbo ? 0.55 : 1.0;
+    const speed = Math.min(1.35, Math.max(0.48, speedFactor ?? (turbo ? 0.55 : 1.35)));
 
-    // 1. Zeus hurls crackling lightning bolts from the right edge into each Multiplier Orb!
-    const zeusOriginX = this.width + 65;
-    const zeusOriginY = this.height * 0.42;
+    // 0. Zeus hurls lightning at EVERY orb on the board (including ones from earlier tumbles)
+    if (onZeusFire) onZeusFire(finalOrbs);
+    await this.fireZeusOrbThrow(finalOrbs, { speedFactor: speed });
 
-    for (let i = 0; i < finalOrbs.length; i++) {
-      const orb = finalOrbs[i];
-      const tx = this.cellCenterX(orb.col);
-      const ty = this.cellCenterY(orb.row);
-
-      this.spawnLightningBolt(zeusOriginX, zeusOriginY, tx, ty, orb.value >= 50 ? 0xffd740 : 0x56ecff, 0.42 * speed);
-      this._spawnBurst(tx, ty, orb.tier?.color || 0xffd740, 20);
-      this.triggerShake(orb.value >= 50 ? 12 : 6, 0.24);
-      this.audio?.playZeusLightning(orb.value);
-
-      if (this.vfx3d) {
-        const norm = this._toScreenNorm(tx, ty);
-        this.vfx3d.spawnShockwave(norm.nx, norm.ny, orb.tier?.color || 0x56e4ff, orb.value >= 50 ? 3.8 : 2.6);
-        if (orb.value >= 25) {
-          this.vfx3d.burstBolts(norm.nx, norm.ny, 6, 1.05);
-        }
-      }
-
+    // 1. Brief golden pulse on every orb on the grid (no redundant lightning re-zap!)
+    for (const orb of finalOrbs) {
       const node = this.cellNodes[orb.col]?.[orb.row];
       if (node) {
         window.gsap.to(node.scale, {
-          x: 1.32,
-          y: 1.32,
-          duration: 0.22 * speed,
+          x: 1.24,
+          y: 1.24,
+          duration: 0.16 * speed,
           yoyo: true,
           repeat: 1,
-          ease: 'back.out(2)'
+          ease: 'sine.inOut'
         });
       }
-
-      await new Promise(r => setTimeout(r, 150 * speed));
     }
 
     await new Promise(r => setTimeout(r, 180 * speed));
@@ -756,7 +868,7 @@ export class OlympusRenderer {
           x: destX,
           y: destY,
           duration: 0.44 * speed,
-          delay: idx * 0.08 * speed,
+          delay: idx * 0.10 * speed,
           ease: 'power2.inOut',
           onComplete: () => {
             this._spawnBurst(destX, destY, 0xffe46b, 18);

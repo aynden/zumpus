@@ -129,7 +129,7 @@ function runMonteCarlo() {
   };
 
   // A. Standard Base Game + Natural Free Spins (120,000 spins)
-  const BASE_SPINS = 120000;
+  const BASE_SPINS = 500000;
   engine.setAnteBet(false);
   let baseReturn = 0;
   let baseHits = 0;
@@ -154,7 +154,7 @@ function runMonteCarlo() {
   }
 
   // B. Ante Bet (+50% stake, 60,000 spins)
-  const ANTE_SPINS = 60000;
+  const ANTE_SPINS = 300000;
   engine.setAnteBet(true);
   let anteReturn = 0;
   let anteTriggers = 0;

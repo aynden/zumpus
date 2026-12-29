@@ -124,20 +124,20 @@ export class OlympusEngine {
    * Tuned via Monte Carlo to deliver authentic ~96.50% RTP across Base, Ante, Free Spins, and Super Free Spins.
    */
   _rollCellForContext({ colHasScatter = false, isTumbleRefill = false, orbsAlreadyOnBoard = 0 } = {}) {
-    // 1. Multiplier Orb roll
+    // 1. Multiplier Orb roll (authentic casino high-volatility frequency — selective, never spammy!)
     let orbProb;
     if (this.inFreeSpins) {
       if (this.isSuperFreeSpins) {
-        orbProb = isTumbleRefill ? 0.087 : 0.108;
+        orbProb = isTumbleRefill ? 0.022 : 0.029;
       } else {
-        orbProb = isTumbleRefill ? 0.042 : 0.050;
+        orbProb = isTumbleRefill ? 0.018 : 0.024;
       }
     } else {
       orbProb = isTumbleRefill ? 0.0068 : 0.0092;
     }
-    // Gentle diminishing returns if 4+ orbs already occupy the grid
-    if (orbsAlreadyOnBoard >= 3) orbProb *= 0.55;
-    if (orbsAlreadyOnBoard >= 6) orbProb = 0;
+    // Realistic diminishing returns so screen isn't flooded with orbs
+    if (orbsAlreadyOnBoard >= 2) orbProb *= 0.40;
+    if (orbsAlreadyOnBoard >= 3) orbProb = 0;
 
     if (Math.random() < orbProb) {
       return this.createCell('MULTIPLIER');
@@ -154,8 +154,8 @@ export class OlympusEngine {
       } else {
         // Base game: regular Scatter + Super Scatter
         const baseScatterCellProb = this.anteBetEnabled
-          ? (isTumbleRefill ? 0.0168 : 0.0298)
-          : (isTumbleRefill ? 0.0132 : 0.0238);
+          ? (isTumbleRefill ? 0.0183 : 0.0322)
+          : (isTumbleRefill ? 0.0138 : 0.0252);
 
         if (Math.random() < baseScatterCellProb) {
           // Realistic Super Scatter share (1 SS ~12-16% of triggers; 3-4 SS thrillingly rare!)
@@ -168,7 +168,15 @@ export class OlympusEngine {
       }
     }
 
-    // 3. Regular pay-anywhere symbol
+    // 3. Regular pay-anywhere symbol (authentic Pragmatic Play stacked-strip clumping)
+    if (arguments[0]?.prevSymbolId) {
+      const clumpProb = this.inFreeSpins
+        ? (this.isSuperFreeSpins ? 0.236 : 0.219)
+        : 0;
+      if (Math.random() < clumpProb) {
+        return this.createCell(arguments[0].prevSymbolId);
+      }
+    }
     return this.createCell(this._rollRegularSymbolId(this.inFreeSpins));
   }
 
@@ -182,14 +190,19 @@ export class OlympusEngine {
     for (let c = 0; c < this.cols; c++) {
       const col = [];
       let colHasScatter = false;
+      let prevRegId = null;
       for (let r = 0; r < this.rows; r++) {
         const cell = this._rollCellForContext({
           colHasScatter,
           isTumbleRefill: false,
-          orbsAlreadyOnBoard: orbCount
+          orbsAlreadyOnBoard: orbCount,
+          prevSymbolId: prevRegId
         });
         if (cell.id === 'SCATTER' || cell.id === 'SUPER_SCATTER') colHasScatter = true;
         if (cell.id === 'MULTIPLIER') orbCount++;
+        if (cell.symbol.type === 'high' || cell.symbol.type === 'low') {
+          prevRegId = cell.id;
+        }
         col.push(cell);
       }
       grid.push(col);

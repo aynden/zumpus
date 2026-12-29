@@ -1240,6 +1240,13 @@ body {
   border-color: var(--gold-bright);
 }
 
+.hud-pill-btn.speed-quick {
+  background: linear-gradient(180deg, #1b65b8, #0f3878);
+  border-color: #6ceeff;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(75, 232, 255, 0.45);
+}
+
 .hud-pill-btn.active {
   background: linear-gradient(180deg, #e89b14, #9c5304);
   border-color: var(--gold-bright);
