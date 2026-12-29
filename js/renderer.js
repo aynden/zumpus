@@ -433,6 +433,10 @@ export class OlympusRenderer {
       for (let r = 0; r < this.rows; r++) {
         const oldNode = this.cellNodes[c][r];
         if (!oldNode) continue;
+        // Detach from cellNodes immediately so the PIXI ticker never animates a node once destroyed
+        this.cellNodes[c][r] = null;
+        window.gsap.killTweensOf(oldNode);
+        if (oldNode.scale) window.gsap.killTweensOf(oldNode.scale);
         exitPromises.push(
           new Promise(resolve => {
             window.gsap.to(oldNode, {
@@ -441,7 +445,9 @@ export class OlympusRenderer {
               delay: c * 0.026 * speed,
               ease: 'power2.in',
               onComplete: () => {
-                oldNode.destroy({ children: true });
+                if (!oldNode.destroyed) {
+                  oldNode.destroy({ children: true });
+                }
                 resolve();
               }
             });
@@ -708,13 +714,18 @@ export class OlympusRenderer {
         this.vfx3d.burstSparks(norm.nx, norm.ny, 4, 0.7);
       }
 
+      this.cellNodes[col][row] = null;
       return new Promise(resolve => {
         window.gsap.to(node, {
           alpha: 0,
           duration: 0.22 * speed,
           ease: 'power2.in',
           onComplete: () => {
-            node.destroy({ children: true });
+            window.gsap.killTweensOf(node);
+            if (node.scale) window.gsap.killTweensOf(node.scale);
+            if (!node.destroyed) {
+              node.destroy({ children: true });
+            }
             resolve();
           }
         });
@@ -1009,8 +1020,8 @@ export class OlympusRenderer {
       for (let c = 0; c < this.cols; c++) {
         for (let r = 0; r < this.rows; r++) {
           const node = this.cellNodes[c][r];
-          if (!node) continue;
-          if (node._superRing) {
+          if (!node || node.destroyed) continue;
+          if (node._superRing && !node._superRing.destroyed && node._superRing.transform) {
             const p = 0.96 + Math.sin(this.elapsed * 7 + c) * 0.08;
             node._superRing.scale.set(p);
             node._superRing.alpha = 0.55 + Math.sin(this.elapsed * 9 + r) * 0.35;
