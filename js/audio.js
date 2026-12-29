@@ -55,6 +55,8 @@ export class OlympusAudioEngine {
     this.buffers = {};
     this.loadingPromise = null;
     this._riserTimer = null;
+    this._anticipationNode = null;
+    this._anticipationGain = null;
     this._activeVoiceSrc = null;
     this._lastVoiceAt = 0;
 
@@ -72,11 +74,11 @@ export class OlympusAudioEngine {
         this.masterGain.connect(this.ctx.destination);
 
         this.sfxGain = this.ctx.createGain();
-        this.sfxGain.gain.value = 0.90;
+        this.sfxGain.gain.value = 0.94;
         this.sfxGain.connect(this.masterGain);
 
         this.voiceGain = this.ctx.createGain();
-        this.voiceGain.gain.value = 1.15;
+        this.voiceGain.gain.value = 1.25;
         this.voiceGain.connect(this.masterGain);
       }
     }
@@ -93,20 +95,30 @@ export class OlympusAudioEngine {
   async _loadSamples() {
     if (!this.ctx) return;
 
+    // Load high-impact dramatic SFX first so they are ready on the very first spin
     const files = {
-      coins: 'assets/audio/sfx_coins.ogg',
-      coin_drop: 'assets/audio/sfx_coin_drop.ogg'
+      scatter_1:     'assets/audio/sfx_scatter_1.mp3',
+      scatter_2:     'assets/audio/sfx_scatter_2.mp3',
+      scatter_3:     'assets/audio/sfx_scatter_3.mp3',
+      scatter_4:     'assets/audio/sfx_scatter_4.mp3',
+      super_scatter: 'assets/audio/sfx_super_scatter.mp3',
+      anticipation:  'assets/audio/sfx_anticipation.mp3',
+      bonus_trigger: 'assets/audio/sfx_bonus_trigger.mp3',
+      zeus_strike:   'assets/audio/sfx_zeus_strike.mp3',
+      coins:         'assets/audio/sfx_coins.ogg',
+      coin_drop:     'assets/audio/sfx_coin_drop.ogg'
     };
     for (const [k, def] of Object.entries(ZEUS_VOICE_LINES)) {
       files[`voice_${k}`] = def.url;
     }
 
     const entries = Object.entries(files);
-    const batchSize = 3;
+    const batchSize = 2;
     for (let i = 0; i < entries.length; i += batchSize) {
       const batch = entries.slice(i, i + batchSize);
       await Promise.all(
         batch.map(async ([key, url]) => {
+          if (this.buffers[key]) return;
           try {
             const resp = await fetch(url);
             if (!resp.ok) return;
@@ -117,6 +129,9 @@ export class OlympusAudioEngine {
           }
         })
       );
+      if (i + batchSize < entries.length) {
+        await new Promise(r => setTimeout(r, 120));
+      }
     }
   }
 
@@ -256,9 +271,9 @@ export class OlympusAudioEngine {
   }
 
   /**
-   * Plays one of Zeus's 12 booming voice lines (with priority override & ducking)
+   * Plays one of Zeus's 12 booming godlike voice lines (with priority override & BGM ducking)
    */
-  playZeusVoice(key, { force = false } = {}) {
+  async playZeusVoice(key, { force = false } = {}) {
     this.init();
     if (!this.voiceEnabled || this.isMuted) return;
     const def = ZEUS_VOICE_LINES[key];
@@ -279,12 +294,27 @@ export class OlympusAudioEngine {
     }
 
     const bufKey = `voice_${key}`;
+    // Guarantee studio-mastered godlike voice is decoded even on the very first click
+    if (this.ctx && !this.buffers[bufKey]) {
+      try {
+        const resp = await fetch(def.url);
+        if (resp.ok) {
+          const arr = await resp.arrayBuffer();
+          this.buffers[bufKey] = await this.ctx.decodeAudioData(arr);
+        }
+      } catch (err) {
+        console.warn(`On-demand Zeus voice load failed (${def.url}):`, err);
+      }
+    }
+
+    if (!this.voiceEnabled || this.isMuted) return;
+
     if (this.ctx && this.buffers[bufKey]) {
-      // Gently duck BGM while Zeus speaks so his booming voice cuts through the orchestra!
+      // Smoothly duck BGM while Zeus speaks so his booming voice commands the mix
       if (this.activeBgmEl && this.musicEnabled && !this.isMuted) {
         const normalVol = this._getTargetBgmVol();
-        this.activeBgmEl.volume = normalVol * 0.55;
-        const restoreMs = Math.max(900, Math.round(this.buffers[bufKey].duration * 1000) + 120);
+        this.activeBgmEl.volume = normalVol * 0.42;
+        const restoreMs = Math.max(1000, Math.round(this.buffers[bufKey].duration * 1000) + 180);
         setTimeout(() => {
           if (this.activeBgmEl && this.musicEnabled && !this.isMuted) {
             this.activeBgmEl.volume = this._getTargetBgmVol();
@@ -292,19 +322,19 @@ export class OlympusAudioEngine {
         }, restoreMs);
       }
 
-      const src = this._playBuffer(bufKey, { gainVal: 1.0, targetNode: this.voiceGain });
+      const src = this._playBuffer(bufKey, { gainVal: 1.05, targetNode: this.voiceGain });
       this._activeVoiceSrc = src;
       return;
     }
 
-    // Fallback to deep-pitched Web Speech API if buffer isn't decoded yet
+    // Last-resort fallback only if network/decode truly failed
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
         const utt = new SpeechSynthesisUtterance(def.text);
         utt.lang = 'en-US';
-        utt.pitch = 0.45;
-        utt.rate = 0.85;
+        utt.pitch = 0.25;
+        utt.rate = 0.80;
         utt.volume = Math.min(1, this.volume);
         window.speechSynthesis.speak(utt);
       } catch (_) {}
@@ -378,37 +408,41 @@ export class OlympusAudioEngine {
     thud.stop(now + 0.14);
 
     if (hasSuperScatter) {
-      // Blazing Super Scatter lightning crack + angelic chord!
-      this.playZeusLightning(100);
-      const notes = [587.33, 880.0, 1174.66, 1760.0];
-      notes.forEach((f, i) => {
-        const o = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        o.type = 'sawtooth';
-        o.frequency.setValueAtTime(f, now + i * 0.035);
-        g.gain.setValueAtTime(0.14, now + i * 0.035);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.58 + i * 0.04);
-        o.connect(g);
-        g.connect(this.sfxGain);
-        o.start(now + i * 0.035);
-        o.stop(now + 0.62 + i * 0.04);
-      });
+      // Massive Super Scatter thunderbolt + cinematic BRAAAM + cathedral gong + choir!
+      if (this.buffers.super_scatter) {
+        this._playBuffer('super_scatter', { gainVal: 1.05, rate: 1.0 + Math.min(0.08, Math.max(0, scatterCount - 1) * 0.025) });
+      } else {
+        this.playZeusLightning(250);
+      }
     } else if (hasScatter) {
-      // Ascending Olympian bronze temple bell per Scatter count (1..6)
-      const scale = [440.0, 493.88, 587.33, 659.25, 783.99, 880.0];
-      const baseF = scale[Math.min(scale.length - 1, Math.max(0, scatterCount - 1))];
-      [baseF, baseF * 1.5, baseF * 2.0].forEach((f, i) => {
-        const o = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        o.type = 'triangle';
-        o.frequency.setValueAtTime(f, now + i * 0.03);
-        g.gain.setValueAtTime(0.24 / (i + 1), now + i * 0.03);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
-        o.connect(g);
-        g.connect(this.sfxGain);
-        o.start(now + i * 0.03);
-        o.stop(now + 0.55);
-      });
+      // Dramatic ascending Olympian brass, bronze cathedral bell, war timpani & choir (1..4+)
+      const tier = Math.min(4, Math.max(1, scatterCount));
+      const key = `scatter_${tier}`;
+      if (this.buffers[key]) {
+        const extraLift = scatterCount > 4 ? 1.0 + Math.min(0.14, (scatterCount - 4) * 0.06) : 1.0;
+        const gainBoost = 0.88 + tier * 0.05;
+        this._playBuffer(key, { gainVal: gainBoost, rate: extraLift });
+      } else {
+        // Fallback dramatic dark horn + bell chord if still loading
+        const scale = [293.66, 349.23, 440.0, 587.33];
+        const baseF = scale[tier - 1];
+        [baseF * 0.5, baseF, baseF * 1.5].forEach((f, i) => {
+          const o = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          o.type = 'sawtooth';
+          const lp = this.ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.setValueAtTime(1100, now);
+          o.frequency.setValueAtTime(f, now + i * 0.02);
+          g.gain.setValueAtTime(0.18 / (i + 1), now + i * 0.02);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+          o.connect(lp);
+          lp.connect(g);
+          g.connect(this.sfxGain);
+          o.start(now + i * 0.02);
+          o.stop(now + 0.9);
+        });
+      }
     }
 
     if (orbValue > 0) {
@@ -480,14 +514,20 @@ export class OlympusAudioEngine {
   }
 
   /**
-   * Electric crackle + deep sub-bass thunderclap when Zeus zaps a Multiplier Orb!
+   * Visceral Zeus thunderbolt crack + deep shockwave boom when zapping a Multiplier Orb!
    */
   playZeusLightning(orbValue = 10) {
     this.init();
     if (!this.sfxEnabled || !this.ctx) return;
-    const now = this.ctx.currentTime;
 
-    // 1. Filtered noise crackle + thunder rumble
+    if (this.buffers.zeus_strike) {
+      const rate = orbValue >= 100 ? 0.90 : orbValue >= 25 ? 0.96 : 1.04;
+      const gainVal = orbValue >= 100 ? 1.05 : orbValue >= 25 ? 0.92 : 0.78;
+      this._playBuffer('zeus_strike', { gainVal, rate });
+      return;
+    }
+
+    const now = this.ctx.currentTime;
     const dur = orbValue >= 50 ? 0.65 : 0.42;
     const sampleCount = Math.floor(this.ctx.sampleRate * dur);
     const noiseBuf = this.ctx.createBuffer(1, sampleCount, this.ctx.sampleRate);
@@ -500,7 +540,6 @@ export class OlympusAudioEngine {
     const noiseSrc = this.ctx.createBufferSource();
     noiseSrc.buffer = noiseBuf;
 
-    // High electric snap
     const bp = this.ctx.createBiquadFilter();
     bp.type = 'bandpass';
     bp.frequency.setValueAtTime(2400, now);
@@ -516,7 +555,6 @@ export class OlympusAudioEngine {
     ng.connect(this.sfxGain);
     noiseSrc.start(now);
 
-    // 2. Sub-bass thunder boom
     const boom = this.ctx.createOscillator();
     const bg = this.ctx.createGain();
     boom.type = 'sine';
@@ -552,27 +590,19 @@ export class OlympusAudioEngine {
   playBonusTrigger(isSuperScatter = false) {
     this.init();
     if (!this.sfxEnabled || !this.ctx) return;
-    this.playZeusLightning(500);
-    if (this.buffers.coins) {
-      this._playBuffer('coins', { offset: 0, duration: 2.1, rate: 1.0, gainVal: 0.85 });
+
+    if (this.buffers.bonus_trigger) {
+      this._playBuffer('bonus_trigger', { gainVal: 1.05, rate: isSuperScatter ? 1.03 : 1.0 });
+      if (isSuperScatter && this.buffers.super_scatter) {
+        this._playBuffer('super_scatter', { gainVal: 0.65, rate: 0.98 });
+      }
+    } else {
+      this.playZeusLightning(500);
     }
 
-    const now = this.ctx.currentTime;
-    const fanfare = isSuperScatter
-      ? [293.66, 440.0, 587.33, 698.46, 880.0, 1174.66, 1760.0]
-      : [293.66, 349.23, 440.0, 587.33, 440.0, 587.33, 880.0];
-    fanfare.forEach((f, i) => {
-      const o = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      o.type = 'triangle';
-      o.frequency.setValueAtTime(f, now + i * 0.095);
-      g.gain.setValueAtTime(0.25, now + i * 0.095);
-      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.095 + 0.45);
-      o.connect(g);
-      g.connect(this.sfxGain);
-      o.start(now + i * 0.095);
-      o.stop(now + i * 0.095 + 0.48);
-    });
+    if (this.buffers.coins) {
+      this._playBuffer('coins', { offset: 0, duration: 2.1, rate: 1.0, gainVal: 0.72 });
+    }
   }
 
   playWinChime(isBig = false) {
@@ -625,30 +655,70 @@ export class OlympusAudioEngine {
 
   startAnticipationRiser() {
     this.init();
-    if (!this.sfxEnabled || !this.ctx || this._riserTimer) return;
+    if (!this.sfxEnabled || !this.ctx) return;
+    if (this._anticipationNode || this._riserTimer) return;
+
+    // Dramatic pounding war-drums + dark rising orchestral string/choir storm tension!
+    if (this.buffers.anticipation) {
+      const now = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.buffers.anticipation;
+      src.loop = true;
+
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.01, now);
+      g.gain.linearRampToValueAtTime(0.95, now + 0.16);
+
+      src.connect(g);
+      g.connect(this.sfxGain);
+      src.start(now);
+      this._anticipationNode = src;
+      this._anticipationGain = g;
+      return;
+    }
+
+    // Fallback deep timpani heartbeat if anticipation sample isn't decoded yet
     let step = 0;
     const beat = () => {
       if (!this.ctx || !this.sfxEnabled) return;
       const now = this.ctx.currentTime;
-      const freq = 260 * Math.pow(1.05, Math.min(step, 20));
       const o = this.ctx.createOscillator();
       const g = this.ctx.createGain();
-      o.type = 'triangle';
-      o.frequency.setValueAtTime(freq, now);
-      o.frequency.exponentialRampToValueAtTime(freq * 1.16, now + 0.09);
-      g.gain.setValueAtTime(0.22, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      o.type = 'sine';
+      o.frequency.setValueAtTime(95 + step * 4, now);
+      o.frequency.exponentialRampToValueAtTime(42, now + 0.16);
+      g.gain.setValueAtTime(0.36, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
       o.connect(g);
       g.connect(this.sfxGain);
       o.start(now);
-      o.stop(now + 0.12);
+      o.stop(now + 0.19);
       step++;
     };
     beat();
-    this._riserTimer = setInterval(beat, 110);
+    this._riserTimer = setInterval(beat, 210);
   }
 
   stopAnticipationRiser() {
+    if (this._anticipationNode) {
+      const node = this._anticipationNode;
+      const g = this._anticipationGain;
+      this._anticipationNode = null;
+      this._anticipationGain = null;
+      if (this.ctx && g) {
+        const now = this.ctx.currentTime;
+        try {
+          g.gain.cancelScheduledValues(now);
+          g.gain.setValueAtTime(g.gain.value, now);
+          g.gain.linearRampToValueAtTime(0.001, now + 0.14);
+          node.stop(now + 0.16);
+        } catch (_) {
+          try { node.stop(); } catch (__) {}
+        }
+      } else {
+        try { node.stop(); } catch (_) {}
+      }
+    }
     if (this._riserTimer) {
       clearInterval(this._riserTimer);
       this._riserTimer = null;

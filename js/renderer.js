@@ -497,8 +497,15 @@ export class OlympusRenderer {
       if (colHasSuper) {
         const sRow = initialGrid[c].findIndex(x => x.id === 'SUPER_SCATTER');
         if (sRow >= 0) {
-          this.triggerShake(9, 0.25);
-          this._spawnBurst(this.cellCenterX(c), this.cellCenterY(sRow), 0x4be8ff, 22);
+          this.triggerShake(11, 0.28);
+          this._spawnBurst(this.cellCenterX(c), this.cellCenterY(sRow), 0x4be8ff, 26);
+        }
+      } else if (colHasScatter) {
+        const sRow = initialGrid[c].findIndex(x => x.id === 'SCATTER');
+        if (sRow >= 0) {
+          const shakeAmp = Math.min(9, 3 + scattersSeen * 1.5);
+          this.triggerShake(shakeAmp, 0.20);
+          this._spawnBurst(this.cellCenterX(c), this.cellCenterY(sRow), 0xffd740, 12 + scattersSeen * 4);
         }
       }
 
