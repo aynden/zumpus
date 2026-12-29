@@ -36,6 +36,7 @@
     "sfx_coins": "assets/audio/sfx_coins.ogg",
     "sfx_coin_drop": "assets/audio/sfx_coin_drop.ogg",
     "sfx_reel_drop": "assets/audio/sfx_reel_drop.mp3",
+    "sfx_tumble_win": "assets/audio/sfx_tumble_win.mp3",
     "sfx_scatter_1": "assets/audio/sfx_scatter_1.mp3",
     "sfx_scatter_2": "assets/audio/sfx_scatter_2.mp3",
     "sfx_scatter_3": "assets/audio/sfx_scatter_3.mp3",
@@ -44,6 +45,7 @@
     "sfx_anticipation": "assets/audio/sfx_anticipation.mp3",
     "sfx_bonus_trigger": "assets/audio/sfx_bonus_trigger.mp3",
     "sfx_zeus_strike": "assets/audio/sfx_zeus_strike.mp3",
+    "sfx_celebration": "assets/audio/sfx_celebration.mp3",
     "zeusVoices": [
       "assets/audio/voice_welcome.mp3",
       "assets/audio/voice_ascend.mp3",

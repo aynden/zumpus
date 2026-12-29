@@ -1366,6 +1366,7 @@ class OlympusApp {
 
       this.triggerZeusCast(1800, true);
       this.audio.playWinChime(true);
+      this.audio.startCelebrationMusic();
       this.audio.playZeusVoice(voiceKey, { force: true });
       this.vfx3d?.startCelebration(intensity);
 
@@ -1383,6 +1384,7 @@ class OlympusApp {
 
       const dismiss = () => {
         if (rafId) cancelAnimationFrame(rafId);
+        this.audio.stopCelebrationMusic();
         this.dom.celebrationModal.classList.add('hidden');
         this.dom.celebrationDimmer.classList.add('hidden');
         this.vfx3d?.stopCelebration();

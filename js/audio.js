@@ -63,6 +63,8 @@ export class OlympusAudioEngine {
     this._riserTimer = null;
     this._anticipationNode = null;
     this._anticipationGain = null;
+    this._celebrationNode = null;
+    this._celebrationGain = null;
     this._activeVoiceSrc = null;
     this._lastVoiceAt = 0;
     this._lastMultVoiceIdx = -1;
@@ -102,9 +104,10 @@ export class OlympusAudioEngine {
   async _loadSamples() {
     if (!this.ctx) return;
 
-    // Load high-impact dramatic SFX and core multiplier lines first
+    // Load high-impact orchestral SFX first so they are ready on the very first spin
     const files = {
       reel_drop:     'assets/audio/sfx_reel_drop.mp3',
+      tumble_win:    'assets/audio/sfx_tumble_win.mp3',
       scatter_1:     'assets/audio/sfx_scatter_1.mp3',
       scatter_2:     'assets/audio/sfx_scatter_2.mp3',
       scatter_3:     'assets/audio/sfx_scatter_3.mp3',
@@ -113,6 +116,7 @@ export class OlympusAudioEngine {
       anticipation:  'assets/audio/sfx_anticipation.mp3',
       bonus_trigger: 'assets/audio/sfx_bonus_trigger.mp3',
       zeus_strike:   'assets/audio/sfx_zeus_strike.mp3',
+      celebration:   'assets/audio/sfx_celebration.mp3',
       coins:         'assets/audio/sfx_coins.ogg',
       coin_drop:     'assets/audio/sfx_coin_drop.ogg'
     };
@@ -474,33 +478,36 @@ export class OlympusAudioEngine {
   }
 
   /**
-   * Iconic Gates of Olympus ascending crystalline Greek harp/chime per consecutive tumble!
+   * Iconic Gates of Olympus ascending crystalline orchestral harp/celesta chime per consecutive tumble!
    */
   playTumbleWin(stepIndex = 0) {
     this.init();
     if (!this.sfxEnabled || !this.ctx) return;
-    const now = this.ctx.currentTime;
 
-    // Heroic ascending D-minor / Phrygian-Olympic pitch progression per tumble step
-    const stepSemis = Math.min(stepIndex * 2, 14);
+    const stepSemis = Math.min(stepIndex * 1.5, 12);
     const pitchMult = Math.pow(2, stepSemis / 12);
-    const chord = [293.66, 349.23, 440.0, 587.33].map(f => f * pitchMult);
 
-    chord.forEach((f, idx) => {
-      const o = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      o.type = 'triangle';
-      o.frequency.setValueAtTime(f, now + idx * 0.045);
-      g.gain.setValueAtTime(0.20, now + idx * 0.045);
-      g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.045 + 0.36);
-      o.connect(g);
-      g.connect(this.sfxGain);
-      o.start(now + idx * 0.045);
-      o.stop(now + idx * 0.045 + 0.38);
-    });
+    if (this.buffers.tumble_win) {
+      this._playBuffer('tumble_win', { gainVal: 0.90, rate: pitchMult });
+    } else {
+      const now = this.ctx.currentTime;
+      const chord = [293.66, 349.23, 440.0, 587.33].map(f => f * pitchMult);
+      chord.forEach((f, idx) => {
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(f, now + idx * 0.045);
+        g.gain.setValueAtTime(0.20, now + idx * 0.045);
+        g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.045 + 0.36);
+        o.connect(g);
+        g.connect(this.sfxGain);
+        o.start(now + idx * 0.045);
+        o.stop(now + idx * 0.045 + 0.38);
+      });
+    }
 
     if (this.buffers.coin_drop) {
-      this._playBuffer('coin_drop', { offset: 0.01, duration: 0.14, rate: 1.0 + stepIndex * 0.1, gainVal: 0.42 });
+      this._playBuffer('coin_drop', { offset: 0.01, duration: 0.14, rate: 1.0 + stepIndex * 0.08, gainVal: 0.38 });
     }
   }
 
@@ -754,5 +761,57 @@ export class OlympusAudioEngine {
     g.connect(this.sfxGain);
     o.start(now);
     o.stop(now + 0.06);
+  }
+
+  /**
+   * Loops the upbeat orchestral brass + glockenspiel celebration fanfare during BIG/MEGA/MAX wins
+   */
+  startCelebrationMusic() {
+    this.init();
+    if (!this.sfxEnabled || !this.ctx || !this.buffers.celebration) return;
+    this.stopCelebrationMusic();
+
+    if (this.activeBgmEl && this.musicEnabled && !this.isMuted) {
+      this.activeBgmEl.volume = this._getTargetBgmVol() * 0.25;
+    }
+
+    const now = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.buffers.celebration;
+    src.loop = true;
+
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.01, now);
+    g.gain.linearRampToValueAtTime(0.88, now + 0.14);
+
+    src.connect(g);
+    g.connect(this.sfxGain);
+    src.start(now);
+
+    this._celebrationNode = src;
+    this._celebrationGain = g;
+  }
+
+  stopCelebrationMusic() {
+    if (this._celebrationNode) {
+      const node = this._celebrationNode;
+      const g = this._celebrationGain;
+      this._celebrationNode = null;
+      this._celebrationGain = null;
+      if (this.ctx && g) {
+        const now = this.ctx.currentTime;
+        try {
+          g.gain.cancelScheduledValues(now);
+          g.gain.setValueAtTime(g.gain.value, now);
+          g.gain.linearRampToValueAtTime(0.001, now + 0.22);
+          node.stop(now + 0.25);
+        } catch (_) {
+          try { node.stop(); } catch (__) {}
+        }
+      } else {
+        try { node.stop(); } catch (_) {}
+      }
+    }
+    this._syncBgmVolume();
   }
 }
