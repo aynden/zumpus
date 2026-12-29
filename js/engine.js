@@ -371,9 +371,23 @@ export class OlympusEngine {
    */
   evaluateSpin(baseBet) {
     const wasBuyMode = this.pendingBuyMode;
+    const wasForcedOutcome = this.forcedOutcome;
     const initialGrid = this.generateInitialGrid({ applyForced: true });
     this.pendingBuyMode = null;
     this.forcedOutcome = null;
+
+    // Randomly let Zeus summon initial Multiplier Orbs BEFORE the reels drop
+    // (orbs can still naturally drop within the spin & tumbles too!)
+    const initialOrbs = this._countOrbs(initialGrid);
+    let zeusPreSpinOrbs = [];
+    if (initialOrbs.length > 0) {
+      const preSpinChance = wasForcedOutcome === 'ZEUS_500X'
+        ? 1.0
+        : (this.inFreeSpins ? 0.72 : 0.65);
+      if (Math.random() < preSpinChance) {
+        zeusPreSpinOrbs = initialOrbs;
+      }
+    }
 
     let currentGrid = this._cloneGrid(initialGrid);
     const tumbles = [];
@@ -550,6 +564,7 @@ export class OlympusEngine {
 
     return {
       initialGrid,
+      zeusPreSpinOrbs,
       finalGrid: currentGrid,
       tumbles,
       rawTumbleWin,

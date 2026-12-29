@@ -423,7 +423,7 @@ export class OlympusRenderer {
    * Animates clearing the previous grid and dropping the new 6×5 grid column by column.
    * Fires Zeus's dramatic plasma lightning throw ONLY on newly landed Multiplier Orbs (matching the real game!).
    */
-  async animateSpinDrop(initialGrid, { speedFactor = 1.5, turbo = false, onNewOrbs = null } = {}) {
+  async animateSpinDrop(initialGrid, { speedFactor = 1.5, turbo = false, zeusPreSpinOrbs = [], onZeusPreSpin = null } = {}) {
     const speed = speedFactor ?? (turbo ? 0.50 : 1.5);
     const isFast = speed <= 0.6;
 
@@ -461,21 +461,20 @@ export class OlympusRenderer {
     this.grid = initialGrid;
     this.cellNodes = Array.from({ length: this.cols }, () => new Array(this.rows).fill(null));
 
-    // Pre-scan if initial drop has any Multiplier Orbs so Zeus begins charging his bolt as reels fall!
-    const initialOrbs = [];
-    for (let c = 0; c < this.cols; c++) {
-      for (let r = 0; r < this.rows; r++) {
-        const cell = initialGrid[c][r];
-        if (cell?.id === 'MULTIPLIER') {
-          initialOrbs.push({ col: c, row: r, value: cell.orbValue, uid: cell.uid, tier: cell.orbTier });
-        }
+    // 1.5. Zeus Pre-Spin Blessing: if Zeus decides to place multiplier orb(s) BEFORE the spin starts,
+    // he raises his hand, speaks, and blasts them onto the empty board before the reels cascade around them!
+    const preSpinKeys = new Set();
+    if (zeusPreSpinOrbs && zeusPreSpinOrbs.length > 0) {
+      for (const orb of zeusPreSpinOrbs) {
+        preSpinKeys.add(`${orb.col},${orb.row}`);
       }
+      if (onZeusPreSpin) onZeusPreSpin(zeusPreSpinOrbs);
+      await this.spawnZeusPreSpinOrbs(initialGrid, zeusPreSpinOrbs, { speedFactor: speed });
     }
 
     // 2. Cascade new 6 columns in from above with smooth weighty marble settle & Scatter Anticipation
     let scattersSeen = 0;
     let riserStarted = false;
-    let zeusNotified = false;
 
     for (let c = 0; c < this.cols; c++) {
       const anticipateThisCol = scattersSeen >= 3 && !isFast;
@@ -491,9 +490,11 @@ export class OlympusRenderer {
       let colHasScatter = false;
       let colHasSuper = false;
       let colMaxOrb = 0;
-      const colNewOrbs = [];
 
       for (let r = this.rows - 1; r >= 0; r--) {
+        // Skip slots already blessed & occupied by Zeus's pre-spin multiplier orbs
+        if (preSpinKeys.has(`${c},${r}`)) continue;
+
         const cell = initialGrid[c][r];
         const node = this._createCellNode(cell);
         const targetX = this.cellCenterX(c);
@@ -505,9 +506,8 @@ export class OlympusRenderer {
 
         if (cell.id === 'SCATTER') colHasScatter = true;
         if (cell.id === 'SUPER_SCATTER') colHasSuper = true;
-        if (cell.id === 'MULTIPLIER') {
-          if (cell.orbValue > colMaxOrb) colMaxOrb = cell.orbValue;
-          colNewOrbs.push({ col: c, row: r, value: cell.orbValue, uid: cell.uid, tier: cell.orbTier });
+        if (cell.id === 'MULTIPLIER' && cell.orbValue > colMaxOrb) {
+          colMaxOrb = cell.orbValue;
         }
 
         const fallDur = (anticipateThisCol ? 0.42 : 0.25) * speed;
@@ -520,12 +520,6 @@ export class OlympusRenderer {
               .to(node, { y: targetY, duration: 0.085 * speed, ease: 'sine.out' });
           })
         );
-      }
-
-      // Authentic Zeus throw: as soon as the first column with an orb drops, Zeus charges & throws his lightning bolt!
-      if (colNewOrbs.length > 0 && !zeusNotified) {
-        zeusNotified = true;
-        if (onNewOrbs) onNewOrbs(initialOrbs);
       }
 
       if (anticipateThisCol) {
@@ -568,9 +562,97 @@ export class OlympusRenderer {
       this.audio?.stopAnticipationRiser();
     }
     this.anticipationBeams.forEach(b => (b.alpha = 0));
+  }
 
-    // Fire Zeus's plasma lightning throw onto any newly landed Multiplier Orbs right as the drop settles!
-    // (Zeus fires ALL orbs together at the end of the tumble sequence, like the original.)
+  /**
+   * Zeus Pre-Spin Orb Summon:
+   * Fires twin crackling lightning bolts + plasma meteor from Zeus's hand onto the empty grid,
+   * materializing each Winged Multiplier Orb in place BEFORE the spin reels drop around them!
+   */
+  async spawnZeusPreSpinOrbs(initialGrid, preSpinOrbs, { speedFactor = 1.5 } = {}) {
+    if (!preSpinOrbs || preSpinOrbs.length === 0) return;
+    const speed = Math.min(1.25, Math.max(0.48, speedFactor));
+    const zeusOriginX = this.width + 72;
+    const zeusOriginY = this.height * 0.35;
+
+    for (let i = 0; i < preSpinOrbs.length; i++) {
+      const orb = preSpinOrbs[i];
+      const cell = initialGrid[orb.col]?.[orb.row];
+      if (!cell) continue;
+
+      const tx = this.cellCenterX(orb.col);
+      const ty = this.cellCenterY(orb.row);
+      const colorHex = orb.value >= 50 ? 0xffd740 : 0x56ecff;
+
+      // Twin crackling lightning bolts + plasma meteor comet from Zeus
+      this.spawnLightningBolt(zeusOriginX, zeusOriginY, tx, ty, colorHex, 0.44 * speed);
+      this.spawnLightningBolt(zeusOriginX, zeusOriginY + 12, tx, ty, 0xffffff, 0.28 * speed);
+
+      const comet = new PIXI.Graphics();
+      comet.beginFill(0xffffff, 0.95);
+      comet.drawCircle(0, 0, 14);
+      comet.endFill();
+      comet.beginFill(colorHex, 0.55);
+      comet.drawCircle(0, 0, 28);
+      comet.endFill();
+      comet.x = zeusOriginX - 24;
+      comet.y = zeusOriginY;
+      this.fxLayer.addChild(comet);
+
+      await new Promise(resolve => {
+        window.gsap.to(comet, {
+          x: tx,
+          y: ty,
+          duration: 0.20 * speed,
+          ease: 'power2.in',
+          onComplete: () => {
+            comet.destroy();
+            resolve();
+          }
+        });
+      });
+
+      // Shockwave impact + materialize Winged Multiplier Orb right on the board
+      const ring = new PIXI.Graphics();
+      ring.lineStyle(5, colorHex, 0.95);
+      ring.drawCircle(0, 0, 18);
+      ring.x = tx;
+      ring.y = ty;
+      this.fxLayer.addChild(ring);
+      window.gsap.to(ring.scale, { x: 4.8, y: 4.8, duration: 0.36 * speed, ease: 'power2.out' });
+      window.gsap.to(ring, { alpha: 0, duration: 0.36 * speed, ease: 'power2.out', onComplete: () => ring.destroy() });
+
+      this._spawnBurst(tx, ty, orb.tier?.color || colorHex, 24);
+      this.triggerShake(orb.value >= 50 ? 11 : 6, 0.22);
+      this.audio?.playZeusLightning(orb.value);
+
+      if (this.vfx3d) {
+        const norm = this._toScreenNorm(tx, ty);
+        this.vfx3d.spawnShockwave(norm.nx, norm.ny, orb.tier?.color || 0x56e4ff, orb.value >= 50 ? 3.8 : 2.6);
+        if (orb.value >= 25) {
+          this.vfx3d.burstBolts(norm.nx, norm.ny, 6, 1.05);
+        }
+      }
+
+      const node = this._createCellNode(cell);
+      node.x = tx;
+      node.y = ty;
+      this.reelsLayer.addChild(node);
+      this.cellNodes[orb.col][orb.row] = node;
+
+      window.gsap.fromTo(
+        node.scale,
+        { x: 0.12, y: 0.12 },
+        { x: 1, y: 1, duration: 0.38 * speed, ease: 'elastic.out(1, 0.5)' }
+      );
+
+      if (i < preSpinOrbs.length - 1) {
+        await new Promise(r => setTimeout(r, 120 * speed));
+      }
+    }
+
+    // Brief dramatic beat so the player sees Zeus's orbs glowing on the board before the reels cascade in
+    await new Promise(r => setTimeout(r, 180 * speed));
   }
 
   /**

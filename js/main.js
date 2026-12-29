@@ -1129,10 +1129,12 @@ class OlympusApp {
       this.audio.playZeusMultiplierVoice(maxOrb);
     };
 
-    // 1. Drop initial 6×5 grid (Zeus fires up any newly landed orbs immediately!)
+    // 1. Drop initial 6×5 grid (if Zeus decides to bless the spin, he blasts orbs onto the board BEFORE reels drop!)
     await this.renderer.animateSpinDrop(result.initialGrid, {
       speedFactor,
-      turbo
+      turbo,
+      zeusPreSpinOrbs: result.zeusPreSpinOrbs || [],
+      onZeusPreSpin: handleNewOrbs
     });
 
     // 2. Play out every cascading Tumble step (existing orbs are NEVER re-zapped!)
